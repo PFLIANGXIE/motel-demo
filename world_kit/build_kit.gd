@@ -261,3 +261,63 @@ func strip(p: Vector3, color: Color, reach: float, along_x := true) -> void:
 	box(p, size + Vector3(0.1, 0.10, 0.1), "coal")
 	box(p - Vector3(0.0, 0.09, 0.0), size, "warm" if color.r > color.b else "ice")
 	light(p - Vector3(0.0, 0.25, 0.0), color, 1.45, reach)
+
+func stairs(a: Vector3, b: Vector3, width: float, material: String, railing := true, rail_mat := "rust_iron") -> void:
+	var flat_dir := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+	var run := Vector2(b.x - a.x, b.z - a.z).length()
+	var side := flat_dir.cross(Vector3.UP).normalized()
+	var rise := b.y - a.y
+	var count := maxi(2, ceili(absf(rise) / 0.19))
+	for i in range(count):
+		var fraction := (i + 0.5) / count
+		var center := a.lerp(b, fraction)
+		var top := a.y + (i + 1.0) * rise / count
+		var thickness := maxf(0.14, top - a.y + 0.08)
+		center.y = top - thickness * 0.5
+		var step_size := Vector3(run / count + 0.02, thickness, width) if absf(flat_dir.x) > 0.5 else Vector3(width, thickness, run / count + 0.02)
+		box(center, step_size, material)
+		if i % 2 == 0:
+			var rim := center - flat_dir * (run / count) * 0.42 + Vector3.UP * (thickness * 0.5 + 0.005)
+			var sz := Vector3(0.035, 0.014, width - 0.06) if absf(flat_dir.x) > 0.5 else Vector3(width - 0.06, 0.014, 0.035)
+			box(rim, sz, "coal")
+	var wedge := ConvexPolygonShape3D.new()
+	var vertices := PackedVector3Array()
+	for signum in [-1.0, 1.0]:
+		var offset: Vector3 = side * width * 0.5 * signum
+		var low := a - flat_dir * 0.12 + offset
+		var high := b + flat_dir * 0.10 + offset
+		vertices.append(low - Vector3.UP * 0.04)
+		vertices.append(Vector3(low.x, a.y - 0.25, low.z))
+		vertices.append(b - flat_dir * 0.36 + offset)
+		vertices.append(high)
+		vertices.append(Vector3(high.x, a.y - 0.25, high.z))
+	wedge.points = vertices
+	var ramp := CollisionShape3D.new()
+	ramp.shape = wedge
+	architecture.add_child(ramp)
+	if railing:
+		for signum in [-1.0, 1.0]:
+			var offset: Vector3 = side * (width * 0.5 - 0.055) * signum
+			rod(a + offset + Vector3.UP * 0.96, b + offset + Vector3.UP * 0.96, 0.065, rail_mat)
+			for i in range(0, count + 1, 3):
+				var pt := a.lerp(b, float(i) / count) + offset
+				box(pt + Vector3.UP * 0.46, Vector3(0.05, 0.92, 0.05), "coal")
+
+func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
+	var length := a.distance_to(b)
+	var dir := (b - a).normalized()
+	var mid := (a + b) * 0.5
+	var yaw := atan2(-dir.x, -dir.z)
+	if solid:
+		collision(mid + Vector3.UP * (height * 0.5), Vector3(0.14, height, length), Vector3(0.0, yaw, 0.0))
+	var posts := maxi(2, int(round(length / 2.4)) + 1)
+	for i in range(posts):
+		var p := a.lerp(b, float(i) / float(posts - 1))
+		tube(p, p + Vector3.UP * height, 0.045, 0.045, "rust_iron")
+	for h in [0.14, height * 0.5, height - 0.12]:
+		rod(a + Vector3.UP * h, b + Vector3.UP * h, 0.042, "steel")
+	var slats := maxi(6, int(round(length / 0.35)))
+	for i in range(slats):
+		var p := a.lerp(b, (i + 0.5) / float(slats))
+		tube(p + Vector3.UP * 0.14, p + Vector3.UP * (height - 0.12), 0.012, 0.012, "coal", null, 5)
+

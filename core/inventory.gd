@@ -28,6 +28,14 @@ const CATALOG := {
 		"hand_id": "",
 		"consumable": false,
 	},
+	"room_101_key": {
+		"name": "101 室黄铜房卡钥匙",
+		"category": "钥匙",
+		"desc": "挂着褪色菱形绿塑料牌的旧铜钥匙，标号「101」。",
+		"equippable": false,
+		"hand_id": "",
+		"consumable": false,
+	},
 	"motel_gate_key": {
 		"name": "苍白松道闸钥匙",
 		"category": "钥匙",

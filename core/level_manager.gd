@@ -4,15 +4,15 @@ class_name LevelManager
 signal level_loaded(level_id: String)
 
 const LEVELS := {
-	"sandbox_motel": {
-		"title": "第 1 区 · 苍白松汽车旅馆（回溯验证片）",
+	"01_motel": {
+		"title": "第 1 章 · 苍白松汽车旅馆",
 		"station_name": "苍白松汽车旅馆",
-		"script": "res://levels/sandbox/motel_wing.gd",
+		"script": "res://levels/01_motel/pale_pine_motel.gd",
 	},
-	"sandbox_town": {
-		"title": "第 2 区 · 锈铁老街与矿轨电车站（回溯验证片）",
+	"02_town": {
+		"title": "第 2 章 · 锈铁老街与矿轨电车站",
 		"station_name": "锈铁老街电车站",
-		"script": "res://levels/sandbox/town_square.gd",
+		"script": "res://levels/02_town/rust_street.gd",
 	},
 }
 

@@ -56,7 +56,7 @@ func _ready() -> void:
 
 	apply_settings()
 	has_save = not state.read_save_dict(save_file).is_empty()
-	levels.load_level("sandbox_motel", "default")
+	levels.load_level("01_motel", "default")
 	set_mode("title")
 
 	if verify_dir != "" or frames_dir != "":
@@ -128,12 +128,12 @@ func set_mode(next: String) -> void:
 	hud.show_mode(next)
 
 func start_new_game() -> void:
-	state.reset_new_game("sandbox_motel")
-	state.unlock_station("sandbox_motel")
+	state.reset_new_game("01_motel")
+	state.unlock_station("01_motel")
 	player.lamp_on = false
 	player.torch.visible = false
 	player.equip("empty", false)
-	levels.load_level("sandbox_motel", "default")
+	levels.load_level("01_motel", "default")
 	set_mode("play")
 	persist()
 	hud.toast("WASD 移动 · F 手电 · E 交互 · I 物品栏 · J 线索档案 · Esc 暂停", 5.0)

@@ -32,8 +32,8 @@ const FINISHES := {
 	"amber_crust": ["worn_cracked_plaster", "6b421c", 1.25, 0.42],
 	"warm": ["worn_cracked_plaster", "dfcfa9", 2.20, 0.48],
 	"lamp": ["painted_plaster_wall", "c98c54", 2.20, 0.44],
-	"neon_red": ["painted_plaster_wall", "c44638", 2.00, 0.35],
-	"neon_amber": ["painted_plaster_wall", "d68e38", 2.00, 0.36],
+	"neon_red": ["painted_plaster_wall", "8c1c16", 2.00, 0.35],
+	"neon_amber": ["painted_plaster_wall", "9e5414", 2.00, 0.36],
 	"ice": ["worn_cracked_plaster", "afc2c0", 2.20, 0.42],
 	"window": ["rusty_metal_shutter", "b3956e", 0.75, 0.48],
 }
@@ -41,8 +41,8 @@ const FINISHES := {
 const LAMPS := {
 	"warm": ["ffedc4", 0.82],
 	"lamp": ["e89f54", 0.78],
-	"neon_red": ["ff4636", 1.35],
-	"neon_amber": ["ffa43b", 1.18],
+	"neon_red": ["e6291e", 0.82],
+	"neon_amber": ["e8821c", 0.76],
 	"ice": ["cde2df", 0.76],
 	"window": ["c9a574", 0.40],
 }

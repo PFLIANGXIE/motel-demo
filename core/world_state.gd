@@ -5,7 +5,7 @@ signal state_changed
 
 const SAVE_VERSION := 2
 
-var current_level_id := "sandbox_motel"
+var current_level_id := "01_motel"
 var current_spawn_id := "default"
 var flags: Dictionary = {}
 var picked_items: Dictionary = {}
@@ -24,7 +24,7 @@ var settings := {
 	"film_grain": true,
 }
 
-func reset_new_game(start_level := "sandbox_motel") -> void:
+func reset_new_game(start_level := "01_motel") -> void:
 	current_level_id = start_level
 	current_spawn_id = "default"
 	flags.clear()
@@ -131,7 +131,7 @@ func read_save_dict(path: String) -> Dictionary:
 	return {}
 
 func apply_save_dict(data: Dictionary) -> void:
-	current_level_id = str(data.get("level_id", "sandbox_motel"))
+	current_level_id = str(data.get("level_id", "01_motel"))
 	current_spawn_id = str(data.get("spawn_id", "default"))
 	flags = data.get("flags", {}).duplicate(true)
 	picked_items = data.get("picked_items", {}).duplicate(true)
