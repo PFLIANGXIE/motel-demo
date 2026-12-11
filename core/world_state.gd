@@ -21,7 +21,7 @@ var settings := {
 	"sfx_vol": 0.9,
 	"amb_vol": 0.85,
 	"fov": 74.0,
-	"film_grain": true,
+	"pixel_preset": 1, # 0=320x180, 1=480x270 (default retro pixel), 2=640x360, 3=Off
 }
 
 func reset_new_game(start_level := "01_motel") -> void:

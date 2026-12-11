@@ -3,8 +3,8 @@ extends CanvasLayer
 const INK := Color(0.96, 0.94, 0.90, 0.96)
 const SOFT := Color(0.80, 0.77, 0.72, 0.84)
 const AMBER := Color(0.90, 0.62, 0.28, 0.98)
-const GLASS := Color(0.08, 0.08, 0.08, 0.86)
-const HUD_GLASS := Color(0.07, 0.07, 0.07, 0.56)
+const GLASS := Color(0.05, 0.05, 0.06, 0.93)
+const HUD_GLASS := Color(0.04, 0.04, 0.05, 0.78)
 
 var game
 var root := Control.new()
@@ -91,23 +91,24 @@ func _hud_label(anchor: Vector2, offset: Vector2, width: float, align: BoxContai
 	row.alignment = align
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var item := _label("", px, color)
-	item.add_theme_stylebox_override("normal", _style(HUD_GLASS, 10, 5))
+	item.add_theme_stylebox_override("normal", _style(HUD_GLASS, 10, 5, Color(0.75, 0.56, 0.30, 0.35)))
 	row.add_child(item)
 	return item
 
 func _style(fill: Color, horizontal := 18.0, vertical := 9.0, border_color := Color(0, 0, 0, 0)) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fill
+	s.anti_aliasing = false
 	s.content_margin_left = horizontal
 	s.content_margin_right = horizontal
 	s.content_margin_top = vertical
 	s.content_margin_bottom = vertical
 	if border_color.a > 0.01:
 		s.border_color = border_color
-		s.border_width_left = 1
-		s.border_width_right = 1
-		s.border_width_top = 1
-		s.border_width_bottom = 1
+		s.border_width_left = 2
+		s.border_width_right = 2
+		s.border_width_top = 2
+		s.border_width_bottom = 2
 	return s
 
 func _button(parent: Container, value: String, fn: Callable, primary := false) -> Button:
@@ -301,9 +302,10 @@ func _build_settings() -> void:
 	_add_slider_row(c, "音效音量", "sfx_vol", 0.0, 1.0, 0.05)
 	_add_slider_row(c, "环境音量", "amb_vol", 0.0, 1.0, 0.05)
 
-	var grain_on := bool(game.state.settings.get("film_grain", true))
-	_button(c, "胶片颗粒与暗角后处理：" + ("开启" if grain_on else "关闭"), func():
-		game.state.settings["film_grain"] = not bool(game.state.settings.get("film_grain", true))
+	var preset := int(game.state.settings.get("pixel_preset", 1))
+	var preset_names := ["极复古 320×180", "标准复古像素 480×270", "清晰像素 640×360", "关闭像素化 (原生)"]
+	_button(c, "全局复古像素画质：" + preset_names[clampi(preset, 0, 3)], func():
+		game.state.settings["pixel_preset"] = (int(game.state.settings.get("pixel_preset", 1)) + 1) % 4
 		game.apply_settings()
 		show_mode("settings")
 	)

@@ -101,7 +101,7 @@ func _setup_film_postprocess() -> void:
 	film_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	film_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://shaders/film.gdshader")
+	mat.shader = preload("res://shaders/retro_pixel.gdshader")
 	film_rect.material = mat
 
 func apply_settings() -> void:
@@ -114,7 +114,14 @@ func apply_settings() -> void:
 			float(state.settings.get("sfx_vol", 0.9)),
 			float(state.settings.get("amb_vol", 0.85))
 		)
-	film_layer.visible = bool(state.settings.get("film_grain", true))
+	var mat := film_rect.material as ShaderMaterial
+	if mat:
+		var preset := int(state.settings.get("pixel_preset", 1))
+		var resolutions := [Vector2(320.0, 180.0), Vector2(480.0, 270.0), Vector2(640.0, 360.0), Vector2(1280.0, 720.0)]
+		var idx := clampi(preset, 0, 3)
+		mat.set_shader_parameter("enable_pixel", idx < 3)
+		mat.set_shader_parameter("pixel_resolution", resolutions[idx])
+	film_layer.visible = true
 
 func set_mode(next: String) -> void:
 	mode = next

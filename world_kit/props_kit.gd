@@ -134,3 +134,59 @@ static func mine_tram_car(w: BaseLevel, pos: Vector3, yaw := 0.0) -> void:
 		var lamp := w.cylinder(Vector3(0.0, 1.08, z_end), 0.18, 0.08, "neon_amber", root, 14)
 		lamp.rotation.x = PI * 0.5
 	w.collision(pos + Vector3.UP * 1.45, Vector3(2.25, 2.8, 5.5), Vector3(0.0, yaw, 0.0))
+
+static func wall_globe_sconce(w: BaseLevel, pos: Vector3, normal_dir: Vector3, color := Color("fff0d4"), energy := 1.45, reach := 6.0) -> OmniLight3D:
+	# Iconic brass backplate + frosted white globe sconce (like classic retro horror corridors)
+	var base := w.cylinder(pos, 0.14, 0.05, "brass", null, 12)
+	if absf(normal_dir.x) > 0.5:
+		base.rotation.z = PI * 0.5
+	else:
+		base.rotation.x = PI * 0.5
+	w.tube(pos, pos + normal_dir * 0.14, 0.025, 0.025, "coal", null, 8)
+	w.oval(pos + normal_dir * 0.21, Vector3(0.24, 0.24, 0.24), "warm", null, 12)
+	return w.light(pos + normal_dir * 0.34, color, energy, reach)
+
+static func ceiling_pendant_cone(w: BaseLevel, pos: Vector3, light_col := Color("f0e2c0"), energy := 2.6, reach := 8.5, shadows := true) -> SpotLight3D:
+	# Single harsh overhead bulb casting a circular pool on dark tiled floors
+	w.tube(pos + Vector3(0, 0.55, 0), pos + Vector3(0, 0.12, 0), 0.025, 0.025, "coal", null, 6)
+	w.cylinder(pos + Vector3(0, 0.12, 0), 0.24, 0.06, "coal", null, 12)
+	w.oval(pos + Vector3(0, 0.03, 0), Vector3(0.14, 0.14, 0.14), "warm", null, 10)
+	return w.spot_light(pos, pos + Vector3.DOWN * 3.2, light_col, energy, reach, 58.0, shadows)
+
+static func folding_chair(w: BaseLevel, pos: Vector3, yaw := 0.0, mat := "blue") -> void:
+	var root := Node3D.new()
+	root.position = pos
+	root.rotation.y = yaw
+	w.add_child(root)
+	w.box(Vector3(0.0, 0.44, 0.0), Vector3(0.46, 0.05, 0.44), mat, false, root)
+	w.box(Vector3(0.0, 0.74, -0.20), Vector3(0.46, 0.42, 0.05), mat, false, root)
+	for x in [-0.20, 0.20]:
+		w.tube(Vector3(x, 0.0, 0.18), Vector3(x, 0.44, 0.18), 0.018, 0.018, "coal", root, 6)
+		w.tube(Vector3(x, 0.0, -0.18), Vector3(x, 0.90, -0.20), 0.018, 0.018, "coal", root, 6)
+
+static func ritual_seal_decal(w: BaseLevel, pos: Vector3, size := 2.0, vertical := false, rot_y := 0.0) -> MeshInstance3D:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(size, size)
+	var m := MeshInstance3D.new()
+	m.mesh = quad
+	m.material_override = w.palette["ritual_circle"]
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.add_child(m)
+	m.position = pos
+	if vertical:
+		m.rotation.y = rot_y
+	else:
+		m.rotation.x = -PI * 0.5
+		m.rotation.y = rot_y
+	return m
+
+static func dining_table_set(w: BaseLevel, pos: Vector3) -> void:
+	w.cylinder(pos + Vector3(0, 0.72, 0), 0.78, 0.07, "mahogany", null, 14)
+	w.cylinder(pos + Vector3(0, 0.36, 0), 0.10, 0.72, "mahogany", null, 10)
+	w.cylinder(pos + Vector3(0, 0.04, 0), 0.42, 0.06, "mahogany", null, 12)
+	w.collision(pos + Vector3(0, 0.40, 0), Vector3(1.5, 0.80, 1.5))
+	for i in 4:
+		var a := i * PI * 0.5 + 0.35
+		var cp := pos + Vector3(cos(a) * 1.08, 0.0, sin(a) * 1.08)
+		folding_chair(w, cp, atan2(-cos(a), -sin(a)), "motel_wood")
+
