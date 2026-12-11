@@ -26,6 +26,16 @@ var verify_dir := ""
 var frames_dir := ""
 var autosave_timer := 0.0
 var write_warning := false
+var held_item := ""
+var torch_flicker := 0.0
+
+const PIXEL_PRESETS := [
+	{"res": Vector2(480.0, 270.0), "steps": 26.0, "dither": 0.56, "name": "浓重复古 480×270"},
+	{"res": Vector2(560.0, 315.0), "steps": 30.0, "dither": 0.52, "name": "标准复古 560×315"},
+	{"res": Vector2(640.0, 360.0), "steps": 36.0, "dither": 0.46, "name": "清晰像素 640×360"},
+	{"res": Vector2(1280.0, 720.0), "steps": 64.0, "dither": 0.0, "name": "关闭像素化（原生）"},
+]
+const TORCH_DRAIN_PER_SEC := 100.0 / 540.0
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
@@ -116,11 +126,12 @@ func apply_settings() -> void:
 		)
 	var mat := film_rect.material as ShaderMaterial
 	if mat:
-		var preset := int(state.settings.get("pixel_preset", 1))
-		var resolutions := [Vector2(480.0, 270.0), Vector2(640.0, 360.0), Vector2(854.0, 480.0), Vector2(1280.0, 720.0)]
-		var idx := clampi(preset, 0, 3)
+		var idx := clampi(int(state.settings.get("pixel_preset", 1)), 0, PIXEL_PRESETS.size() - 1)
+		var p: Dictionary = PIXEL_PRESETS[idx]
 		mat.set_shader_parameter("enable_pixel", idx < 3)
-		mat.set_shader_parameter("pixel_resolution", resolutions[idx])
+		mat.set_shader_parameter("pixel_resolution", p["res"])
+		mat.set_shader_parameter("color_steps", p["steps"])
+		mat.set_shader_parameter("dither_strength", p["dither"])
 	film_layer.visible = true
 
 func set_mode(next: String) -> void:
@@ -139,11 +150,12 @@ func start_new_game() -> void:
 	state.unlock_station("01_motel")
 	player.lamp_on = false
 	player.torch.visible = false
+	held_item = ""
 	player.equip("empty", false)
 	levels.load_level("01_motel", "default")
 	set_mode("play")
 	persist()
-	hud.toast("WASD 移动 · F 手电 · E 交互 · I 物品栏 · J 线索档案 · Esc 暂停", 5.0)
+	hud.toast("WASD 移动 · E 交互 · F 手电 · 1-5 快捷栏 · I 携行箱 · J 档案 · Esc 暂停", 6.0)
 
 func resume_game() -> void:
 	var data := state.read_save_dict(save_file)
@@ -161,8 +173,9 @@ func resume_game() -> void:
 	var hand_id := str(data.get("hand", "empty"))
 	if hand_id == "crowbar" and not state.inventory.has_item("crowbar"):
 		hand_id = "empty"
+	held_item = ""
 	player.equip(hand_id, false)
-	player.lamp_on = bool(data.get("lamp", false))
+	player.lamp_on = bool(data.get("lamp", false)) and state.torch_charge > 0.0
 	player.torch.visible = player.lamp_on
 	set_mode("play")
 
@@ -179,6 +192,124 @@ func travel_to_level(level_id: String, spawn_id := "default", toast_msg := "") -
 func open_document(doc_id: String) -> void:
 	active_doc_id = doc_id
 	set_mode("document")
+
+# ---------------------------------------------------------------- items / quickbar
+
+func equip_hand(hand_id: String, audible := true) -> void:
+	held_item = ""
+	player.equip(hand_id, audible)
+
+func hotbar_select(slot: int) -> void:
+	var inv := state.inventory
+	if slot < 0 or slot >= InventorySystem.HOTBAR_SIZE:
+		return
+	var id: String = inv.hotbar[slot]
+	if id == "":
+		hud.toast("快捷栏 [%d] 为空 —— 在携行箱 [I] 中选中物品后按数字键绑定" % (slot + 1), 2.6)
+		audio.sound("switch", -20, 0.7)
+		return
+	inv.selected_slot = slot
+	var def := inv.get_def(id)
+	var hand := str(def.get("hand_id", ""))
+	if hand != "":
+		if player.status == hand:
+			equip_hand("empty")
+		else:
+			equip_hand(hand)
+	elif str(def.get("use", "")) != "":
+		use_item(id)
+	else:
+		if held_item == id:
+			held_item = ""
+			audio.sound("equip", -20, 0.9)
+		else:
+			player.equip("empty", false)
+			held_item = id
+			audio.sound("equip", -18, 1.1)
+			hud.toast("取出：%s —— 对准目标按 E 使用" % str(def.get("name", id)), 2.6)
+	hud.flash_hotbar(slot)
+
+func use_item(id: String) -> void:
+	var inv := state.inventory
+	if not inv.has_item(id):
+		return
+	var def := inv.get_def(id)
+	var hand := str(def.get("hand_id", ""))
+	if id == "flashlight":
+		toggle_torch()
+		return
+	if hand != "":
+		equip_hand("empty" if player.status == hand else hand)
+		return
+	match str(def.get("use", "")):
+		"battery":
+			if state.torch_charge >= 99.0:
+				hud.toast("手电电量已满，暂时不需要更换电池。", 2.4)
+				return
+			inv.remove_item(id, 1)
+			state.torch_charge = 100.0
+			audio.sound("switch", -12, 1.2)
+			hud.toast("换上干电池 —— 手电电量恢复至 100%%（剩余 %d 节）" % inv.count_of(id), 3.0)
+			persist()
+		_:
+			hud.toast("「%s」无法直接使用 —— 对准对应目标按 E 时会自动使用。" % str(def.get("name", id)), 3.0)
+
+func examine_item(id: String) -> void:
+	var inv := state.inventory
+	if not inv.has_item(id):
+		return
+	var first: bool = not bool(inv.examined.get(id, false))
+	inv.examined[id] = true
+	var def := inv.get_def(id)
+	var doc_key := str(def.get("examine_doc", ""))
+	if first and doc_key != "" and not state.documents.has(doc_key):
+		state.collect_document(doc_key, "《%s》背面题字" % str(def.get("name", id)), "物品检视 · %s" % str(def.get("source", "")), str(def.get("back", "")))
+		hud.toast("检视发现新线索 —— 已记入档案 [J]", 3.0)
+	audio.sound("equip", -20, 1.3)
+	persist()
+
+func combine_items(a: String, b: String) -> bool:
+	var r := state.inventory.combine(a, b)
+	if r.is_empty():
+		audio.sound("switch", -14, 0.55)
+		hud.toast("这两样东西对不上。", 2.2)
+		return false
+	if held_item == a or held_item == b:
+		held_item = ""
+	audio.sound("impact", -16, 1.4)
+	hud.toast(str(r.get("msg", "组合成功。")), 3.4)
+	persist()
+	return true
+
+func toggle_torch() -> void:
+	if not state.inventory.has_item("flashlight"):
+		return
+	if not player.lamp_on and state.torch_charge <= 0.0:
+		audio.sound("switch", -16, 0.6)
+		hud.toast("手电没电了 —— 打开携行箱〔补给〕使用干电池。", 3.0)
+		return
+	player.lamp_on = not player.lamp_on
+	player.torch.visible = player.lamp_on
+	audio.sound("switch", -14)
+
+func _update_torch(delta: float) -> void:
+	if not player.lamp_on:
+		return
+	state.torch_charge = maxf(0.0, state.torch_charge - delta * TORCH_DRAIN_PER_SEC)
+	var c := state.torch_charge
+	var energy := 2.35 * (0.38 + 0.62 * clampf(c / 30.0, 0.0, 1.0))
+	if c < 15.0:
+		torch_flicker -= delta
+		if torch_flicker <= 0.0:
+			torch_flicker = randf_range(0.05, 0.9 * maxf(0.15, c / 15.0))
+			if randf() < 0.35:
+				energy *= 0.25
+	player.torch.light_energy = energy
+	if c <= 0.0:
+		player.lamp_on = false
+		player.torch.visible = false
+		audio.sound("switch", -14, 0.55)
+		hud.toast("手电闪了两下，熄灭了。需要更换干电池。", 3.4)
 
 func open_tram_menu() -> void:
 	set_mode("tram")
@@ -244,17 +375,10 @@ func _input(event: InputEvent) -> void:
 	match mode:
 		"play":
 			match code:
-				KEY_1:
-					if state.inventory.has_item("crowbar"):
-						player.equip("crowbar")
-					else:
-						hud.toast("尚未取得撬棍", 2.0)
-				KEY_2, KEY_3:
-					player.equip("empty")
+				KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+					hotbar_select(int(code - KEY_1))
 				KEY_F:
-					player.lamp_on = not player.lamp_on
-					player.torch.visible = player.lamp_on
-					audio.sound("switch", -14)
+					toggle_torch()
 				KEY_E:
 					use_focused()
 				KEY_I, KEY_TAB:
@@ -269,13 +393,18 @@ func _input(event: InputEvent) -> void:
 					return
 		"inventory":
 			if code in [KEY_I, KEY_TAB, KEY_ESCAPE]:
-				set_mode("play")
-			else:
+				if not hud.inventory_cancel():
+					set_mode("play")
+			elif code == KEY_J:
+				set_mode("document")
+			elif not hud.handle_inventory_key(code):
 				return
 		"document":
 			if code in [KEY_J, KEY_ESCAPE, KEY_E]:
 				set_mode("play")
-			else:
+			elif code in [KEY_I, KEY_TAB]:
+				set_mode("inventory")
+			elif not hud.handle_document_key(code):
 				return
 		"tram":
 			if code in [KEY_ESCAPE]:
@@ -303,13 +432,16 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 func _cycle_hand(step: int) -> void:
+	# Wheel cycles: empty hand + every quickbar slot holding an equippable tool.
 	var hands: Array[String] = ["empty"]
-	if state.inventory.has_item("crowbar"):
-		hands.append("crowbar")
+	for id in state.inventory.hotbar:
+		var h := str(state.inventory.get_def(id).get("hand_id", "")) if id != "" else ""
+		if h != "" and not hands.has(h):
+			hands.append(h)
 	if hands.size() <= 1:
 		return
 	var idx := posmod(hands.find(player.status) + step, hands.size())
-	player.equip(hands[idx])
+	equip_hand(hands[idx])
 
 func use_focused() -> void:
 	if levels.current_level == null:
@@ -339,6 +471,7 @@ func _physics_process(delta: float) -> void:
 		levels.current_level.update_atmosphere(cam.global_position, delta)
 	if mode != "play":
 		return
+	_update_torch(delta)
 	focused_node = levels.current_level.pick_interactable(player.camera.global_position, -player.camera.global_basis.z)
 	if levels.current_level.has_method("zone_at"):
 		audio.zone = levels.current_level.zone_at(player.global_position)

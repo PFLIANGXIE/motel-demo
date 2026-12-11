@@ -2,6 +2,7 @@ extends Interactable
 class_name PickupItem
 
 var item_id := ""
+var amount := 1
 var auto_equip := false
 var toast_override := ""
 var set_flag_on_pickup := ""
@@ -15,23 +16,31 @@ func get_prompt(game) -> String:
 	if prompt_text != "" and prompt_text != "检查":
 		return prompt_text
 	var def: Dictionary = game.state.inventory.get_def(item_id)
-	return "拾取 " + str(def.get("name", item_id))
+	return "拾取 " + str(def.get("name", item_id)) + (" ×%d" % amount if amount > 1 else "")
 
 func interact(game) -> void:
 	if not enabled:
 		return
-	var def: Dictionary = game.state.inventory.get_def(item_id)
-	game.state.inventory.add_item(item_id)
+	var inv = game.state.inventory
+	var def: Dictionary = inv.get_def(item_id)
+	inv.add_item(item_id, amount)
+	var slot: int = inv.last_bound_slot
 	if uid != "":
 		game.state.mark_picked(uid)
 	if set_flag_on_pickup != "":
 		game.state.set_flag(set_flag_on_pickup, true)
 	enabled = false
 	visible = false
-	if auto_equip and bool(def.get("equippable", false)):
-		game.player.equip(str(def.get("hand_id", "crowbar")), true)
+	if auto_equip and str(def.get("hand_id", "")) != "":
+		game.equip_hand(str(def.get("hand_id", "")))
 	else:
 		game.audio.sound("equip", -14)
-	var msg := toast_override if toast_override != "" else ("已获得：" + str(def.get("name", item_id)))
-	game.hud.toast(msg, 3.2)
+	var msg := toast_override if toast_override != "" else ("已获得：" + str(def.get("name", item_id)) + (" ×%d" % amount if amount > 1 else ""))
+	var tab_name: String = InventorySystem.TAB_NAMES.get(inv.tab_of(item_id), "")
+	if slot >= 0:
+		msg += "  ·  已放入快捷栏 [%d]" % (slot + 1)
+	elif tab_name != "":
+		msg += "  ·  收入携行箱〔%s〕" % tab_name
+	game.hud.toast(msg, 3.6)
+	game.hud.notify_item(item_id)
 	game.persist()

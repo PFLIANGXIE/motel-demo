@@ -58,6 +58,8 @@ func interact(game) -> void:
 		return
 	if consume_item and required_item != "":
 		game.state.inventory.remove_item(required_item)
+	elif required_item != "":
+		game.state.inventory.mark_used(required_item)
 	if uid != "":
 		game.state.mark_door_unlocked(uid)
 	if unlock_flag != "":

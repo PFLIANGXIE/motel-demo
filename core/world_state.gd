@@ -3,7 +3,8 @@ class_name WorldState
 
 signal state_changed
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
+const COMPATIBLE_VERSIONS := [2, 3]
 
 var current_level_id := "01_motel"
 var current_spawn_id := "default"
@@ -13,6 +14,8 @@ var unlocked_doors: Dictionary = {}
 var documents: Array[String] = []
 var document_records: Dictionary = {}
 var tram_stations: Array[String] = []
+var read_documents: Dictionary = {}
+var torch_charge := 100.0
 var inventory := InventorySystem.new()
 
 var settings := {
@@ -21,7 +24,7 @@ var settings := {
 	"sfx_vol": 0.9,
 	"amb_vol": 0.85,
 	"fov": 74.0,
-	"pixel_preset": 1, # 0=320x180, 1=480x270 (default retro pixel), 2=640x360, 3=Off
+	"pixel_preset": 1, # 0=480x270, 1=560x315 (default), 2=640x360, 3=Off
 }
 
 func reset_new_game(start_level := "01_motel") -> void:
@@ -33,7 +36,10 @@ func reset_new_game(start_level := "01_motel") -> void:
 	documents.clear()
 	document_records.clear()
 	tram_stations.clear()
+	read_documents.clear()
+	torch_charge = 100.0
 	inventory.reset()
+	inventory.add_item("flashlight")
 	state_changed.emit()
 
 func set_flag(key: String, value: Variant = true) -> void:
@@ -76,6 +82,20 @@ func collect_document(doc_id: String, title: String, meta: String, body: String)
 func get_document(doc_id: String) -> Dictionary:
 	return document_records.get(doc_id, {})
 
+func mark_document_read(doc_id: String) -> void:
+	if doc_id != "":
+		read_documents[doc_id] = true
+
+func is_document_read(doc_id: String) -> bool:
+	return bool(read_documents.get(doc_id, false))
+
+func unread_document_count() -> int:
+	var n := 0
+	for d in documents:
+		if not is_document_read(d):
+			n += 1
+	return n
+
 func build_save_payload(player_pos: Vector3, yaw: float, pitch: float, hand: String, lamp_on: bool) -> Dictionary:
 	return {
 		"version": SAVE_VERSION,
@@ -92,6 +112,8 @@ func build_save_payload(player_pos: Vector3, yaw: float, pitch: float, hand: Str
 		"documents": documents.duplicate(),
 		"document_records": document_records.duplicate(true),
 		"tram_stations": tram_stations.duplicate(),
+		"read_documents": read_documents.duplicate(),
+		"torch_charge": torch_charge,
 		"inventory": inventory.serialize(),
 	}
 
@@ -122,7 +144,7 @@ func read_save_dict(path: String) -> Dictionary:
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(candidate))
 		if not (parsed is Dictionary):
 			continue
-		if int(parsed.get("version", 0)) != SAVE_VERSION:
+		if not COMPATIBLE_VERSIONS.has(int(parsed.get("version", 0))):
 			continue
 		var pos = parsed.get("position", [])
 		if not (pos is Array) or pos.size() != 3:
@@ -145,7 +167,15 @@ func apply_save_dict(data: Dictionary) -> void:
 	for st in data.get("tram_stations", []):
 		if st is String:
 			tram_stations.append(st)
+	read_documents = (data.get("read_documents", {}) as Dictionary).duplicate()
+	if int(data.get("version", SAVE_VERSION)) < 3:
+		# Legacy saves: treat every collected record as already read.
+		for d in documents:
+			read_documents[d] = true
+	torch_charge = clampf(float(data.get("torch_charge", 100.0)), 0.0, 100.0)
 	inventory.deserialize(data.get("inventory", []))
+	if not inventory.has_item("flashlight"):
+		inventory.add_item("flashlight")
 	state_changed.emit()
 
 func save_settings(path := "user://settings.json") -> bool:

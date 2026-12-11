@@ -2,9 +2,9 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_nearest;
-uniform vec2 pixel_resolution = vec2(640.0, 360.0);
-uniform float color_steps = 36.0;
-uniform float dither_strength = 0.48;
+uniform vec2 pixel_resolution = vec2(560.0, 315.0);
+uniform float color_steps = 30.0;
+uniform float dither_strength = 0.52;
 uniform bool enable_pixel = true;
 
 float bayer4(vec2 p) {

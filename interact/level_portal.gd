@@ -34,6 +34,7 @@ func interact(game) -> void:
 			return
 		if uid != "":
 			game.state.mark_door_unlocked(uid)
+		game.state.inventory.mark_used(required_item)
 		if unlock_flag_on_use != "":
 			game.state.set_flag(unlock_flag_on_use, true)
 	if is_tram_station:

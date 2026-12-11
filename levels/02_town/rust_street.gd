@@ -118,6 +118,16 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	box(Vector3.ZERO, Vector3(0.30, 0.015, 0.40), "paper", false, memo)
 	memo.bind_to(self)
 
+	# Supplies: a single dry battery at the end of the chrome sink counter
+	var cell := PickupItem.new()
+	cell.uid = "pickup_town_battery_darkroom"
+	cell.item_id = "dry_battery"
+	cell.position = Vector3(-9.55, 0.965, 8.15)
+	add_child(cell)
+	PropsKit.dry_battery_prop(self, cell, 1)
+	cell.sync_state(game)
+	cell.bind_to(self)
+
 	# Heavy timber darkroom workbench + detailed Bolt Cutters pickup
 	box(Vector3(-7.0, 0.44, 8.3), Vector3(2.2, 0.88, 0.86), "motel_wood", true)
 	box(Vector3(-7.0, 0.89, 8.3), Vector3(2.28, 0.05, 0.92), "timber")

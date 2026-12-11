@@ -87,7 +87,7 @@ func _build_indoor_duty_reception() -> void:
 	bar.uid = "pickup_motel_crowbar"
 	bar.item_id = "crowbar"
 	bar.auto_equip = true
-	bar.toast_override = "已取得：工业撬棍（按 1 装备，左键挥击）"
+	bar.toast_override = "已取得：工业撬棍（左键挥击）"
 	bar.position = Vector3(-9.2, 0.50, 2.45)
 	add_child(bar)
 	PropsKit.crowbar_world_prop(self, bar)
@@ -104,6 +104,17 @@ func _build_indoor_duty_reception() -> void:
 	PropsKit.brass_key_prop(self, key101, "enamel_green")
 	key101.sync_state(game)
 	key101.bind_to(self)
+
+	# Pickup: spare dry batteries beside the desk lamp (Supplies tab)
+	var cells := PickupItem.new()
+	cells.uid = "pickup_motel_battery_desk"
+	cells.item_id = "dry_battery"
+	cells.amount = 2
+	cells.position = Vector3(-9.86, 1.135, 5.48)
+	add_child(cells)
+	PropsKit.dry_battery_prop(self, cells, 2)
+	cells.sync_state(game)
+	cells.bind_to(self)
 
 func _build_indoor_green_sconce_corridor() -> void:
 	# === BARREL-VAULTED GREEN WALLPAPER CORRIDOR WITH OCTAGONAL BAY NICHE AT NORTH END ===
@@ -225,6 +236,17 @@ func _build_indoor_room101_spotlight() -> void:
 	box(Vector3(0.03, 0.010, 0.04), Vector3(0.18, 0.008, 0.02), "coal", false, letter)
 	letter.bind_to(self)
 
+	# Puzzle item: torn festival photo (left half) - combine with the right half found in the ritual hallway
+	var photo_l := PickupItem.new()
+	photo_l.uid = "pickup_photo_left"
+	photo_l.item_id = "photo_left"
+	photo_l.position = Vector3(-12.60, 0.752, -2.18)
+	photo_l.rotation.y = 0.35
+	add_child(photo_l)
+	PropsKit.torn_photo_prop(self, photo_l, 1.0)
+	photo_l.sync_state(game)
+	photo_l.bind_to(self)
+
 func _build_indoor_ritual_brick_hallway() -> void:
 	# === BARREL-VAULTED BRICK RITUAL HALLWAY WITH 45° SPLAYED VESTIBULE ===
 	var st := {
@@ -292,6 +314,17 @@ func _build_indoor_ritual_brick_hallway() -> void:
 	add_child(wash_doc)
 	box(Vector3.ZERO, Vector3(0.32, 0.015, 0.42), "paper", false, wash_doc)
 	wash_doc.bind_to(self)
+
+	# Puzzle item: torn festival photo (right half) on the work stool
+	var photo_r := PickupItem.new()
+	photo_r.uid = "pickup_photo_right"
+	photo_r.item_id = "photo_right"
+	photo_r.position = Vector3(-0.90, 0.735, -6.40)
+	photo_r.rotation.y = -0.4
+	add_child(photo_r)
+	PropsKit.torn_photo_prop(self, photo_r, -1.0)
+	photo_r.sync_state(game)
+	photo_r.bind_to(self)
 
 	# Detailed Industrial Breaker Cabinet on north wall (with copper conduits, twin dials & red lever!)
 	var b_lamp := PropsKit.breaker_cabinet(self, Vector3(0.55, 1.45, -6.68), 0.0)

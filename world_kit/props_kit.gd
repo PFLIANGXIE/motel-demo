@@ -523,6 +523,25 @@ static func brass_key_prop(w: BaseLevel, parent: Node3D, tag_mat := "enamel_gree
 	var fob := w.box(Vector3(-0.155, 0.012, 0.0), Vector3(0.095, 0.012, 0.062), tag_mat, false, parent)
 	fob.rotation.y = 0.25
 
+static func dry_battery_prop(w: BaseLevel, parent: Node3D, count := 1) -> void:
+	# Retro zinc-carbon D-cells lying on their side: red label band, steel caps, brass nub
+	for i in count:
+		var zo := (float(i) - (count - 1) * 0.5) * 0.072
+		w.tube(Vector3(-0.058, 0.034, zo), Vector3(0.050, 0.034, zo), 0.032, 0.032, "red", parent, 10)
+		w.tube(Vector3(-0.062, 0.034, zo), Vector3(-0.050, 0.034, zo), 0.031, 0.031, "chrome", parent, 10)
+		w.tube(Vector3(0.046, 0.034, zo), Vector3(0.060, 0.034, zo), 0.031, 0.031, "chrome", parent, 10)
+		w.tube(Vector3(0.060, 0.034, zo), Vector3(0.070, 0.034, zo), 0.010, 0.010, "gilded", parent, 8)
+		w.tube(Vector3(-0.012, 0.034, zo), Vector3(0.020, 0.034, zo), 0.0335, 0.0335, "paper", parent, 10)
+
+static func torn_photo_prop(w: BaseLevel, parent: Node3D, side := -1.0) -> void:
+	# Half of a white-bordered festival photo with a ragged torn edge
+	w.box(Vector3(0.0, 0.004, 0.0), Vector3(0.11, 0.004, 0.13), "paper", false, parent)
+	w.box(Vector3(-side * 0.004, 0.0068, 0.004), Vector3(0.090, 0.002, 0.100), "coal", false, parent)
+	w.box(Vector3(-side * 0.012, 0.0080, -0.012), Vector3(0.050, 0.002, 0.030), "neon_amber", false, parent)
+	for k in 4:
+		var tooth := w.box(Vector3(side * 0.058, 0.004, -0.048 + k * 0.032), Vector3(0.016, 0.004, 0.018), "paper", false, parent)
+		tooth.rotation.y = 0.7 * (1.0 if k % 2 == 0 else -1.0)
+
 static func crowbar_world_prop(w: BaseLevel, parent: Node3D) -> void:
 	# Forged octagonal steel bar with leather grip wrap & curved twin-prong claw
 	w.tube(Vector3(0.0, -0.44, 0.0), Vector3(0.06, 0.42, 0.0), 0.020, 0.020, "rust_iron", parent, 6)
