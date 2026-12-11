@@ -1,0 +1,30 @@
+config_version=5
+
+[application]
+config/name="黑珀镇 · AMBERFALL"
+config/description="锈带工业怪谈 · 复古3D箱庭解谜"
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://assets/relay_icon.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="Amberfall_Stillkeep"
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/default_filters/anisotropic_filtering_level=2
+anti_aliasing/quality/msaa_3d=0
+environment/defaults/default_clear_color=Color(0.08, 0.09, 0.10, 1)
+
+[physics]
+common/physics_ticks_per_second=60
+
+[audio]
+driver/enable_input=false

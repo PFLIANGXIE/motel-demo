@@ -1,0 +1,17 @@
+# Godot 4 generated files
+.godot/
+*.import.tmp
+*.translation
+
+# Builds & QA outputs
+builds/
+qa_out/
+*.exe
+*.pck
+*.zip
+
+# OS / Editor clutter
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak

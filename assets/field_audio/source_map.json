@@ -1,0 +1,226 @@
+[
+  {
+    "clip": "rain",
+    "archive": "Ambient and Environment SFX Pro.7z",
+    "member": "Ambient and Environment SFX Pro\\Content\\Ambient_Enviro_SFX\\Wavs\\Rain_Light_Loop_Wav.wav",
+    "source_wave_sha256": "096b3fe675f829a1e62681b564df4a6d7a9b58f2e61ec76e77be6c14881077e3",
+    "seconds": 9.72,
+    "loop": true
+  },
+  {
+    "clip": "thunder",
+    "archive": "Ambient and Environment SFX Pro.7z",
+    "member": "Ambient and Environment SFX Pro\\Content\\Ambient_Enviro_SFX\\Wavs\\Thunder_Distant01_Wav.wav",
+    "source_wave_sha256": "7908404bac56ab9670e07cfcf979e7d3d582a9e2ee24876cca3247255b165c0a",
+    "seconds": 3.831,
+    "loop": false
+  },
+  {
+    "clip": "shelter",
+    "archive": "Rain Sound Effects.7z",
+    "member": "Content\\Rain_Sound_Effects\\Wav\\Rain-Muffled-5.uasset",
+    "source_wave_sha256": "03b748f29f822a719e5f0bd17c70851f567c19fec9fd3bb02dae265586e0d024",
+    "seconds": 21.72,
+    "loop": true
+  },
+  {
+    "clip": "air",
+    "archive": "Sci-Fi Sounds.7z",
+    "member": "Sci-Fi Sounds\\ScifiSoundsandWeapons\\BackgroundAmb\\Wavs\\background_room_interior_hum_loop_01.uasset",
+    "source_wave_sha256": "0a033233189d8f8ef5a9bb27351c5d0ba5024ff06649423309127e4ea6212117",
+    "seconds": 13.926,
+    "loop": true
+  },
+  {
+    "clip": "motor",
+    "archive": "Sci-Fi Sounds.7z",
+    "member": "Sci-Fi Sounds\\ScifiSoundsandWeapons\\BackgroundAmb\\Wavs\\background_hum_engine_motor_ambience_01.uasset",
+    "source_wave_sha256": "304a7bf9aed9607cc7717032ea32b519d7d2422f554ee4d91c0b24c949eba603",
+    "seconds": 6.305,
+    "loop": true
+  },
+  {
+    "clip": "fan",
+    "archive": "Sci-Fi Sounds.7z",
+    "member": "Sci-Fi Sounds\\ScifiSoundsandWeapons\\BackgroundAmb\\Wavs\\background_air_vent_fan_loop_01.uasset",
+    "source_wave_sha256": "987063b12c296d0c64e48c5bd1909d07d3175256a3b16b7fcf5efa00df403d62",
+    "seconds": 8.66,
+    "loop": true
+  },
+  {
+    "clip": "static",
+    "archive": "Sci-Fi Sounds.7z",
+    "member": "Sci-Fi Sounds\\ScifiSoundsandWeapons\\BonusSounds\\BonusSounds\\Wavs\\phone_hacking_static_01_loop.uasset",
+    "source_wave_sha256": "9020ff064e9eda86f46f0b6d50d4d0dc263a256f848abc06411eee659ae5741d",
+    "seconds": 4.083,
+    "loop": true
+  },
+  {
+    "clip": "surf",
+    "archive": "Water Sounds Pack.7z",
+    "member": "Content\\Water_Sounds\\WAV\\Wawes\\Waves_Loop_1.uasset",
+    "source_wave_sha256": "4df8d76e82adfdbc04b9100be865ae5ca78216c47da91526c92881b55465a203",
+    "seconds": 21.72,
+    "loop": true
+  },
+  {
+    "clip": "drip",
+    "archive": "Water Sounds Pack.7z",
+    "member": "Content\\Water_Sounds\\WAV\\Drop\\Drop_03.uasset",
+    "source_wave_sha256": "1e1f44a8031d8ed3e43909c81f60d81be6ca7686f211ae2ea866acee410f5273",
+    "seconds": 0.625,
+    "loop": false
+  },
+  {
+    "clip": "switch",
+    "archive": "Advanced Game Sounds.7z",
+    "member": "Content\\AdvancedGameSounds\\wav\\Household_Organic\\Domestic_Light_Switch.uasset",
+    "source_wave_sha256": "74e5a8a5a96e6dc9f33412f7730972a6b01df87f5ee4df90ef0606650c6a285d",
+    "seconds": 0.246,
+    "loop": false
+  },
+  {
+    "clip": "impact",
+    "archive": "Advanced Game Sounds.7z",
+    "member": "Content\\AdvancedGameSounds\\wav\\Household_Organic\\Metal_Hit_Slap.uasset",
+    "source_wave_sha256": "b6bbf83913c7493aa7a2ad313d8a8f394a1923f856eb2453f400cd8cc9c080bb",
+    "seconds": 0.277,
+    "loop": false
+  },
+  {
+    "clip": "swing",
+    "archive": "Combat Whooshes Sounds.7z",
+    "member": "Content\\CombatWhooshesSounds\\WAV\\Stick_Whoosh_03.uasset",
+    "source_wave_sha256": "f690b7ce29a792d3705059a018888c07bd7a16601d81fbc6bc25e2eccbf837e9",
+    "seconds": 1.081,
+    "loop": false
+  },
+  {
+    "clip": "shot",
+    "archive": "Gun Sounds Essentials.7z",
+    "member": "Gun Sounds Essentials\\Gun_Sound_Essentials\\Gun_Sound_Essentials\\Wavs\\Pistol_Shot_08.uasset",
+    "source_wave_sha256": "4b8b5365946d18f2d1a52e9412570183823f7415d4e57149d490b4a5c8b958cc",
+    "seconds": 1.212,
+    "loop": false
+  },
+  {
+    "clip": "mag_out",
+    "archive": "Gun Sounds Essentials.7z",
+    "member": "Gun Sounds Essentials\\Gun_Sound_Essentials\\Gun_Sound_Essentials\\Wavs\\Mag_Out_01.uasset",
+    "source_wave_sha256": "6819ab8d78ef6ec47600138c8e23d9d2a081eb903b02a2ba277d5ab6aa9af5c2",
+    "seconds": 0.308,
+    "loop": false
+  },
+  {
+    "clip": "mag_in",
+    "archive": "Gun Sounds Essentials.7z",
+    "member": "Gun Sounds Essentials\\Gun_Sound_Essentials\\Gun_Sound_Essentials\\Wavs\\Mag_In_02.uasset",
+    "source_wave_sha256": "f807d7b409f3d9821c55b4ffe82d655795b1fbba97585d6888115abfe2d10734",
+    "seconds": 0.462,
+    "loop": false
+  },
+  {
+    "clip": "equip",
+    "archive": "Gun Sounds Essentials.7z",
+    "member": "Gun Sounds Essentials\\Gun_Sound_Essentials\\Gun_Sound_Essentials\\Wavs\\Gun_Pickup_03.uasset",
+    "source_wave_sha256": "f515c4bbe07d76fd6dfa1ebc6b022763fdf1f2d97630c7095e761551d344083a",
+    "seconds": 0.462,
+    "loop": false
+  },
+  {
+    "clip": "stone1",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Concrete_Type_01_01.uasset",
+    "source_wave_sha256": "819cc3b99823eed3d6a4a81395ea433e1fe53d0fad9b8398785ccab04f4dbcad",
+    "seconds": 0.294,
+    "loop": false
+  },
+  {
+    "clip": "stone2",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Concrete_Type_01_02.uasset",
+    "source_wave_sha256": "439dd7979f1ca98adf1820bc06239d62cf24b9a20298debdc776d6fbd2fdcd87",
+    "seconds": 0.548,
+    "loop": false
+  },
+  {
+    "clip": "stone3",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Concrete_Type_01_03.uasset",
+    "source_wave_sha256": "0862c84042fe2cb41d722f27a75a5e3374d83951a1080344bff52b6893086d1d",
+    "seconds": 0.558,
+    "loop": false
+  },
+  {
+    "clip": "wet1",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Water_Type_01_01.uasset",
+    "source_wave_sha256": "a26006ae869712544f698bc2b6a1cd39b940b83bcaa472a26fadae7b94da52ad",
+    "seconds": 0.243,
+    "loop": false
+  },
+  {
+    "clip": "wet2",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Water_Type_01_02.uasset",
+    "source_wave_sha256": "cbad62dcb7580f7eab564a83cedde7df46ee145985b60b2032379cca1de7d6ec",
+    "seconds": 0.281,
+    "loop": false
+  },
+  {
+    "clip": "wet3",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_Water_Type_01_03.uasset",
+    "source_wave_sha256": "65077db7302c70b73df597a60aa3d0f7bd0cbce50cc7dfe093c83e37acf0d808",
+    "seconds": 0.3,
+    "loop": false
+  },
+  {
+    "clip": "wood1",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_NormalWood_01.uasset",
+    "source_wave_sha256": "bf106752d75ef44f6f4f859b3241e90aaad2142fc6f5d1e86f1a794be3ebf409",
+    "seconds": 0.16,
+    "loop": false
+  },
+  {
+    "clip": "wood2",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_NormalWood_02.uasset",
+    "source_wave_sha256": "9c9d7d94e25eb2f5afd843b909a3e48c9e8b1feb21f8e60dd4e8fb679c408b8d",
+    "seconds": 0.189,
+    "loop": false
+  },
+  {
+    "clip": "wood3",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_NormalWood_03.uasset",
+    "source_wave_sha256": "1e67bc1e56b8683552d5bcc88a7272aafc9347c5b6bac90800e74a5aa46037ac",
+    "seconds": 0.172,
+    "loop": false
+  },
+  {
+    "clip": "metal1",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_LowMetal_01.uasset",
+    "source_wave_sha256": "2f4740095b66468226892215d9c2472a3d87c12812c3f321e1f16a6392b70d1d",
+    "seconds": 0.346,
+    "loop": false
+  },
+  {
+    "clip": "metal2",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_LowMetal_02.uasset",
+    "source_wave_sha256": "9a8bc1d44bd970c3999e14d321c8444e1d8c343967f79be251fe4785fd03fdaf",
+    "seconds": 0.322,
+    "loop": false
+  },
+  {
+    "clip": "metal3",
+    "archive": "Footsteps Sounds All Surfaces.7z",
+    "member": "Content\\Footstep_Pack\\WAV\\Footstep_LowMetal_03.uasset",
+    "source_wave_sha256": "434f1347d76d74448bb9a081675d1b43a63ec9f423b75b545be41117c9ab7675",
+    "seconds": 0.306,
+    "loop": false
+  }
+]
