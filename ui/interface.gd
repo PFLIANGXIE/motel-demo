@@ -303,7 +303,7 @@ func _build_settings() -> void:
 	_add_slider_row(c, "环境音量", "amb_vol", 0.0, 1.0, 0.05)
 
 	var preset := int(game.state.settings.get("pixel_preset", 1))
-	var preset_names := ["极复古 320×180", "标准复古像素 480×270", "清晰像素 640×360", "关闭像素化 (原生)"]
+	var preset_names := ["强复古 480×270", "精致复古像素 640×360", "细腻像素 854×480", "关闭像素化 (原生)"]
 	_button(c, "全局复古像素画质：" + preset_names[clampi(preset, 0, 3)], func():
 		game.state.settings["pixel_preset"] = (int(game.state.settings.get("pixel_preset", 1)) + 1) % 4
 		game.apply_settings()

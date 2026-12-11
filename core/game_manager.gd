@@ -117,7 +117,7 @@ func apply_settings() -> void:
 	var mat := film_rect.material as ShaderMaterial
 	if mat:
 		var preset := int(state.settings.get("pixel_preset", 1))
-		var resolutions := [Vector2(320.0, 180.0), Vector2(480.0, 270.0), Vector2(640.0, 360.0), Vector2(1280.0, 720.0)]
+		var resolutions := [Vector2(480.0, 270.0), Vector2(640.0, 360.0), Vector2(854.0, 480.0), Vector2(1280.0, 720.0)]
 		var idx := clampi(preset, 0, 3)
 		mat.set_shader_parameter("enable_pixel", idx < 3)
 		mat.set_shader_parameter("pixel_resolution", resolutions[idx])

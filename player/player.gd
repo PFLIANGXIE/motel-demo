@@ -1,5 +1,9 @@
 extends CharacterBody3D
 
+const ATTACK_DURATION := 0.62
+const STRIKE_TRIGGER_T := 0.23
+const EQUIP_DURATION := 0.28
+
 var game
 var head := Node3D.new()
 var camera := Camera3D.new()
@@ -13,10 +17,13 @@ var hand_fill: DirectionalLight3D
 
 var status := "empty"
 var attack_time := 0.0
+var equip_time := 0.0
 var sweep_pending := false
 var step_phase := 0.0
 var step_meters := 0.0
+var breath_phase := 0.0
 var lean := Vector2.ZERO
+var cam_kick := Vector2.ZERO # (pitch_kick, roll_kick)
 var yaw_sensitivity := 0.00225
 var walking := false
 var lamp_on := false
@@ -42,16 +49,16 @@ func setup(owner_game) -> void:
 	head.position.y = 1.55
 	head.add_child(camera)
 	camera.fov = 74.0
-	camera.near = 0.06
+	camera.near = 0.05
 	camera.far = 95.0
 
 	camera.add_child(torch)
-	torch.position = Vector3(0.12, -0.10, 0.02)
-	torch.spot_range = 13.5
-	torch.spot_angle = 34.0
+	torch.position = Vector3(0.11, -0.09, 0.02)
+	torch.spot_range = 14.0
+	torch.spot_angle = 33.0
 	torch.spot_attenuation = 1.25
-	torch.light_energy = 2.25
-	torch.light_color = Color("f0e2c4")
+	torch.light_energy = 2.35
+	torch.light_color = Color("f2e3c2")
 	torch.shadow_enabled = true
 	torch.shadow_bias = 0.40
 	torch.shadow_normal_bias = 3.0
@@ -69,53 +76,37 @@ func _build_viewmodel() -> void:
 
 	var vc := Camera3D.new()
 	view.add_child(vc)
-	vc.fov = 61.0
-	vc.near = 0.025
+	vc.fov = 58.0
+	vc.near = 0.02
 	vc.current = true
 
 	var env_node := WorldEnvironment.new()
 	env_node.environment = Environment.new()
 	env_node.environment.background_mode = Environment.BG_COLOR
 	env_node.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env_node.environment.ambient_light_color = Color("99a19c")
-	env_node.environment.ambient_light_energy = 0.44
+	env_node.environment.ambient_light_color = Color("8b928f")
+	env_node.environment.ambient_light_energy = 0.34
 	view.add_child(env_node)
 
 	hand_key = DirectionalLight3D.new()
-	hand_key.rotation_degrees = Vector3(-42.0, -32.0, 0.0)
+	hand_key.rotation_degrees = Vector3(-40.0, -34.0, 0.0)
 	hand_key.light_color = Color("ffcb94")
-	hand_key.light_energy = 1.35
+	hand_key.light_energy = 1.45
 	view.add_child(hand_key)
 
 	hand_fill = DirectionalLight3D.new()
-	hand_fill.rotation_degrees = Vector3(-12.0, 115.0, 0.0)
-	hand_fill.light_color = Color("9dc6cf")
-	hand_fill.light_energy = 0.48
+	hand_fill.rotation_degrees = Vector3(-16.0, 125.0, 0.0)
+	hand_fill.light_color = Color("89b2be")
+	hand_fill.light_energy = 0.42
 	view.add_child(hand_fill)
 
 	view.add_child(hand)
 	hand.add_child(crowbar)
 
 	var pal := SurfacePalette.create()
-	_vm_tube(Vector3(0.14, -0.19, 0.38), Vector3(0.034, -0.042, 0.077), 0.132, 0.074, pal["shirt"], crowbar, 9)
-	_vm_tube(Vector3(0.045, -0.063, 0.120), Vector3(0.031, -0.037, 0.069), 0.082, 0.077, pal["uniform"], crowbar, 10)
-	_vm_oval(Vector3(0.014, -0.015, 0.007), Vector3(0.148, 0.142, 0.173), pal["rubber"], crowbar)
-	for f in 3:
-		var finger := _vm_oval(Vector3(-0.040, -0.051 + f * 0.034, -0.056), Vector3(0.109, 0.045, 0.072), pal["uniform"], crowbar)
-		finger.rotation.y = -0.19
-	var thumb := _vm_oval(Vector3(-0.051, 0.021, 0.006), Vector3(0.06, 0.061, 0.109), pal["rubber"], crowbar)
-	thumb.rotation.z = 0.45
+	_build_sculpted_hand_and_crowbar(pal)
 
-	# Hexagonal rusted industrial crowbar with curved claw and black-amber stain at the tip
-	var base := Vector3(0.015, -0.12, 0.018)
-	var tip := Vector3(0.135, 0.44, -0.40)
-	_vm_tube(base, tip, 0.029, 0.029, pal["rust_iron"], crowbar, 6)
-	_vm_tube(base.lerp(tip, 0.10), base.lerp(tip, 0.33), 0.036, 0.035, pal["rubber"], crowbar, 8)
-	var hook_mid := tip + Vector3(-0.055, 0.048, -0.035)
-	var hook_end := hook_mid + Vector3(-0.068, -0.038, -0.020)
-	_vm_tube(tip, hook_mid, 0.028, 0.024, pal["steel"], crowbar, 6)
-	_vm_tube(hook_mid, hook_end, 0.024, 0.014, pal["black_amber"], crowbar, 6)
-
+	# Keep textures locked to local object space on moving hand/tool
 	var local_mats: Dictionary = {}
 	for piece: MeshInstance3D in hand.find_children("*", "MeshInstance3D", true, false):
 		var surface = piece.material_override
@@ -136,6 +127,93 @@ func _build_viewmodel() -> void:
 	_resize_view()
 	equip("empty", false)
 
+func _build_sculpted_hand_and_crowbar(pal: Dictionary) -> void:
+	# === FOREARM & WORK-JACKET SLEEVE ===
+	var sleeve_start := Vector3(0.18, -0.22, 0.44)
+	var cuff_pos := Vector3(0.068, -0.088, 0.138)
+	var wrist_pos := Vector3(0.036, -0.044, 0.058)
+	_vm_tube(sleeve_start, cuff_pos, 0.082, 0.058, pal["fabric_cuff"], crowbar, 10)
+	# Folded jacket cuff band + brass cuff button
+	_vm_tube(cuff_pos.lerp(sleeve_start, 0.12), cuff_pos.lerp(wrist_pos, 0.25), 0.063, 0.060, pal["uniform"], crowbar, 10)
+	_vm_oval(cuff_pos + Vector3(0.052, -0.012, 0.01), Vector3(0.016, 0.016, 0.016), pal["brass"], crowbar)
+	# Leather glove gauntlet cuff & wrist taper
+	_vm_tube(cuff_pos.lerp(wrist_pos, 0.10), wrist_pos, 0.048, 0.044, pal["leather_dark"], crowbar, 10)
+
+	# === SCULPTED LEATHER GLOVED HAND ===
+	# Smooth sculpted organic leather palm & back (no blocky cubes!)
+	var palm := _vm_oval(Vector3(0.014, -0.014, 0.008), Vector3(0.082, 0.098, 0.096), pal["leather_dark"], crowbar)
+	palm.rotation = Vector3(-0.18, -0.14, 0.12)
+	var back_hand := _vm_oval(Vector3(0.032, -0.008, 0.016), Vector3(0.064, 0.086, 0.082), pal["rubber"], crowbar)
+	back_hand.rotation = Vector3(-0.16, -0.18, 0.14)
+	# Knuckle ridge line
+	_vm_capsule(Vector3(0.002, -0.052, -0.022), Vector3(0.006, 0.036, -0.026), 0.016, pal["leather_dark"], crowbar)
+
+	# 4 articulated wrapped fingers curling cleanly around the crowbar shaft
+	var finger_y := [-0.044, -0.018, 0.008, 0.033]
+	var finger_len := [0.054, 0.062, 0.064, 0.058]
+	for i in 4:
+		var fy: float = finger_y[i]
+		var fl: float = finger_len[i]
+		var kn := Vector3(0.014, fy, -0.032)
+		var mid := Vector3(-0.026, fy + 0.004, -0.038)
+		var tip := Vector3(-0.022, fy + 0.002, -0.004)
+		_vm_capsule(kn, mid, 0.0125, pal["leather_dark"], crowbar)
+		_vm_capsule(mid, tip, 0.0115, pal["rubber"], crowbar)
+		# Subtle stitched knuckle pad
+		_vm_oval(kn.lerp(mid, 0.25), Vector3(0.022, 0.018, 0.022), pal["uniform"], crowbar)
+
+	# Articulated opposing thumb braced over upper grip
+	var t_base := Vector3(-0.012, 0.022, 0.028)
+	var t_mid := Vector3(-0.032, 0.042, 0.002)
+	var t_tip := Vector3(-0.024, 0.046, -0.028)
+	_vm_capsule(t_base, t_mid, 0.0145, pal["leather_dark"], crowbar)
+	_vm_capsule(t_mid, t_tip, 0.013, pal["rubber"], crowbar)
+
+	# === FORGED OCTAGONAL INDUSTRIAL CROWBAR (CRISP, AUTHENTIC PROPORTIONS) ===
+	var tail_end := Vector3(0.018, -0.185, 0.088)
+	var shaft_top := Vector3(-0.028, 0.345, -0.220)
+	var dir := (shaft_top - tail_end).normalized()
+
+	# Lower flattened chisel pry-tip
+	_vm_tube(tail_end - dir * 0.045, tail_end, 0.006, 0.014, pal["steel"], crowbar, 6)
+	# Main forged hexagonal steel shaft
+	_vm_tube(tail_end, shaft_top, 0.0145, 0.0145, pal["steel"], crowbar, 6)
+	# Rust-weathered mid sleeve + coiled black grip tape bands where hand grips
+	_vm_tube(tail_end.lerp(shaft_top, 0.42), tail_end.lerp(shaft_top, 0.88), 0.0152, 0.0150, pal["rust_iron"], crowbar, 6)
+	_vm_tube(tail_end.lerp(shaft_top, 0.15), tail_end.lerp(shaft_top, 0.42), 0.0175, 0.0175, pal["rubber"], crowbar, 8)
+	for k in 5:
+		var bt := 0.17 + float(k) * 0.052
+		var p_band := tail_end.lerp(shaft_top, bt)
+		_vm_tube(p_band, p_band + dir * 0.014, 0.0190, 0.0190, pal["leather_dark"], crowbar, 8)
+
+	# Tight, authentic forged J-curve gooseneck claw
+	var c0 := shaft_top
+	var c1 := c0 + Vector3(-0.018, 0.044, -0.042)
+	var c2 := c1 + Vector3(-0.026, 0.020, -0.044)
+	var c3 := c2 + Vector3(-0.024, -0.022, -0.026)
+	_vm_tube(c0, c1, 0.0145, 0.014, pal["steel"], crowbar, 6)
+	_vm_tube(c1, c2, 0.014, 0.0135, pal["steel"], crowbar, 6)
+	_vm_tube(c2, c3, 0.0135, 0.012, pal["chrome"], crowbar, 6)
+
+	# Flattened split twin-prong nail-puller fork coated with dried Black Amber
+	var fork_dir := Vector3(-0.32, -0.88, -0.35).normalized()
+	var fork_side := Vector3(-0.28, 0.0, 0.96).normalized()
+	for sgn: float in [-1.0, 1.0]:
+		var p_root: Vector3 = c3 + fork_side * (sgn * 0.009)
+		var p_tip: Vector3 = p_root + fork_dir * 0.052 + fork_side * (sgn * 0.004)
+		_vm_tube(p_root, p_tip, 0.0075, 0.0028, pal["chrome"], crowbar, 5)
+	_vm_oval(c2.lerp(c3, 0.55) + Vector3(-0.005, 0.006, 0.0), Vector3(0.020, 0.018, 0.024), pal["black_amber"], crowbar)
+
+func _vm_box(pos: Vector3, sz: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
+	var m := BoxMesh.new()
+	m.size = sz
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = mat
+	parent.add_child(n)
+	n.position = pos
+	return n
+
 func _vm_tube(a: Vector3, b: Vector3, r0: float, r1: float, mat: Material, parent: Node3D, sides := 8) -> MeshInstance3D:
 	var mesh := CylinderMesh.new()
 	mesh.radial_segments = sides
@@ -148,7 +226,29 @@ func _vm_tube(a: Vector3, b: Vector3, r0: float, r1: float, mat: Material, paren
 	n.material_override = mat
 	parent.add_child(n)
 	n.position = (a + b) * 0.5
-	n.quaternion = Quaternion(Vector3.UP, (b - a).normalized())
+	var d := (b - a).normalized()
+	if d.dot(Vector3.UP) < -0.9999:
+		n.rotation.x = PI
+	elif d.dot(Vector3.UP) < 0.9999:
+		n.quaternion = Quaternion(Vector3.UP, d)
+	return n
+
+func _vm_capsule(a: Vector3, b: Vector3, r: float, mat: Material, parent: Node3D) -> MeshInstance3D:
+	var m := CapsuleMesh.new()
+	m.radius = r
+	m.height = a.distance_to(b) + 2.0 * r
+	m.radial_segments = 8
+	m.rings = 3
+	var n := MeshInstance3D.new()
+	n.mesh = m
+	n.material_override = mat
+	parent.add_child(n)
+	n.position = (a + b) * 0.5
+	var d := (b - a).normalized()
+	if d.dot(Vector3.UP) < -0.9999:
+		n.rotation.x = PI
+	elif d.dot(Vector3.UP) < 0.9999:
+		n.quaternion = Quaternion(Vector3.UP, d)
 	return n
 
 func _vm_oval(pos: Vector3, sz: Vector3, mat: Material, parent: Node3D) -> MeshInstance3D:
@@ -167,12 +267,12 @@ func _vm_oval(pos: Vector3, sz: Vector3, mat: Material, parent: Node3D) -> MeshI
 
 func _resize_view() -> void:
 	var visible_size := get_viewport().get_visible_rect().size
-	view.size = Vector2i(maxi(320, roundi(visible_size.x * 0.75)), maxi(180, roundi(visible_size.y * 0.75)))
+	view.size = Vector2i(maxi(320, roundi(visible_size.x * 0.85)), maxi(180, roundi(visible_size.y * 0.85)))
 
 func look(relative: Vector2) -> void:
 	rotation.y -= relative.x * yaw_sensitivity
 	head.rotation.x = clampf(head.rotation.x - relative.y * yaw_sensitivity, -1.40, 1.40)
-	lean = (lean + relative * 0.00048).clamp(Vector2(-0.035, -0.028), Vector2(0.035, 0.028))
+	lean = (lean + relative * 0.00052).clamp(Vector2(-0.042, -0.032), Vector2(0.042, 0.032))
 
 func place(at: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	global_position = at
@@ -181,23 +281,31 @@ func place(at: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	velocity = Vector3.ZERO
 	step_meters = 0.0
 	attack_time = 0.0
+	equip_time = 0.0
 	sweep_pending = false
+	cam_kick = Vector2.ZERO
+	camera.rotation = Vector3.ZERO
 	reset_physics_interpolation()
 
 func equip(id: String, audible := true) -> void:
+	var changed := status != id
 	status = id
 	crowbar.visible = status == "crowbar"
 	attack_time = 0.0
 	sweep_pending = false
+	if status == "crowbar" and changed and audible:
+		equip_time = EQUIP_DURATION
+	else:
+		equip_time = 0.0
 	if audible:
 		game.audio.sound("equip", -16.0)
 
 func action() -> void:
-	if status != "crowbar" or attack_time > 0.0:
+	if status != "crowbar" or attack_time > 0.0 or equip_time > 0.06:
 		return
-	attack_time = 0.48
+	attack_time = ATTACK_DURATION
 	sweep_pending = true
-	game.audio.sound("swing", -9.0)
+	game.audio.sound("swing", -9.0, randf_range(0.92, 1.06))
 
 func _physics_process(delta: float) -> void:
 	if game == null or game.mode != "play":
@@ -220,14 +328,18 @@ func _physics_process(delta: float) -> void:
 			step_meters = 0.0
 			if game.levels.current_level:
 				game.audio.footstep(game.levels.current_level.zone_at(global_position), speed > 4.0)
-	head.position.y = lerpf(head.position.y, 1.55 + (sin(step_phase * 2.0) * 0.016 if walking else 0.0), minf(1.0, delta * 12.0))
+	head.position.y = lerpf(head.position.y, 1.55 + (sin(step_phase * 2.0) * 0.015 if walking else 0.0), minf(1.0, delta * 12.0))
 	if global_position.y < -12.0 and game.levels.current_level:
 		var sp: Dictionary = game.levels.current_level.get_spawn("default")
 		place(sp["pos"], float(sp.get("yaw", 0.0)), float(sp.get("pitch", 0.0)))
+	if equip_time > 0.0:
+		equip_time = maxf(0.0, equip_time - delta)
 	if attack_time > 0.0:
+		var elapsed := ATTACK_DURATION - attack_time
 		attack_time = maxf(0.0, attack_time - delta)
-		if sweep_pending and attack_time <= 0.30:
+		if sweep_pending and elapsed >= STRIKE_TRIGGER_T:
 			sweep_pending = false
+			cam_kick = Vector2(-0.042, 0.036)
 			game.strike()
 
 func _step_over(horizontal: Vector3) -> void:
@@ -244,20 +356,77 @@ func _step_over(horizontal: Vector3) -> void:
 	if test_move(raised.translated(horizontal), Vector3.DOWN * 0.28, support) and support.get_normal().y > 0.66:
 		global_position.y += maxf(0.0, 0.232 + support.get_travel().y)
 
+func _smooth(t: float) -> float:
+	var c := clampf(t, 0.0, 1.0)
+	return c * c * (3.0 - 2.0 * c)
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
+	# Decay camera melee micro-kick cleanly
+	cam_kick = cam_kick.lerp(Vector2.ZERO, minf(1.0, delta * 10.0))
+	camera.rotation.x = cam_kick.x
+	camera.rotation.z = cam_kick.y
+
 	view_layer.visible = game.mode == "play" and status != "empty"
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if view_layer.visible else SubViewport.UPDATE_DISABLED
 	if not view_layer.visible:
 		return
+
 	var outdoor: float = game.levels.current_level.get_outdoor_mix() if game.levels.current_level else 0.0
-	var target_energy := lerpf(0.82, 1.05, outdoor) + (0.35 if lamp_on else 0.0)
+	var mood_col: Color = game.levels.current_level.viewmodel_light(global_position) if (game.levels.current_level and game.levels.current_level.has_method("viewmodel_light")) else Color("ffcb94")
+	hand_key.light_color = hand_key.light_color.lerp(mood_col, minf(1.0, delta * 5.0))
+	var target_energy := lerpf(0.92, 1.18, outdoor) + (0.42 if lamp_on else 0.0)
 	hand_key.light_energy = lerpf(hand_key.light_energy, target_energy, minf(1.0, delta * 4.0))
-	hand_fill.light_energy = 0.30 + outdoor * 0.12
-	lean = lean.lerp(Vector2.ZERO, minf(1.0, delta * 7.0))
-	var bob := sin(step_phase) * 0.011 if walking else 0.0
-	var swing := sin((1.0 - attack_time / 0.48) * PI) if attack_time > 0.0 else 0.0
-	hand.scale = Vector3.ONE * 0.77
-	hand.position = Vector3(0.30 + bob - lean.x - swing * 0.16, -0.28 - absf(bob) + lean.y, -0.63)
-	hand.rotation = Vector3(0.05 - swing * 0.33, -0.12 + swing * 0.72, 0.04 + swing * 0.94)
+	hand_fill.light_energy = 0.26 + outdoor * 0.14
+
+	lean = lean.lerp(Vector2.ZERO, minf(1.0, delta * 7.5))
+	breath_phase += delta * 1.65
+	var idle_y := sin(breath_phase) * 0.004
+	var idle_x := cos(breath_phase * 0.5) * 0.003
+	var bob_x := sin(step_phase) * 0.013 if walking else 0.0
+	var bob_y := -absf(cos(step_phase)) * 0.011 if walking else 0.0
+
+	# Base natural lowered-right ready grip (leaves sightline wide open, sleek diagonal stance)
+	var pos := Vector3(0.32 + bob_x + idle_x - lean.x, -0.275 + bob_y + idle_y + lean.y, -0.50)
+	var rot := Vector3(-0.06, 0.12, 0.12)
+
+	# Equip raise curve
+	if equip_time > 0.0:
+		var e := _smooth(equip_time / EQUIP_DURATION)
+		pos += Vector3(0.05 * e, -0.22 * e, 0.06 * e)
+		rot += Vector3(-0.34 * e, 0.14 * e, -0.18 * e)
+
+	# 3-phase weighty melee cleave anchored cleanly to right shoulder (sleeve never flips into camera!)
+	if attack_time > 0.0:
+		var t := (ATTACK_DURATION - attack_time) / ATTACK_DURATION
+		var p_off := Vector3.ZERO
+		var r_off := Vector3.ZERO
+		if t < 0.26:
+			# Phase 1: Wind-up cock back up-right
+			var u := _smooth(t / 0.26)
+			p_off = Vector3(0.09, 0.11, 0.04) * u
+			r_off = Vector3(0.30, -0.16, -0.26) * u
+		elif t < 0.46:
+			# Phase 2: Fast diagonal cleave down-left cleanly across crosshair
+			var u := (t - 0.26) / 0.20
+			var snap_u := 1.0 - pow(1.0 - clampf(u, 0.0, 1.0), 3.0)
+			var p_wind := Vector3(0.09, 0.11, 0.04)
+			var r_wind := Vector3(0.30, -0.16, -0.26)
+			var p_hit := Vector3(-0.24, -0.09, -0.12)
+			var r_hit := Vector3(-0.28, 0.48, 0.56)
+			p_off = p_wind.lerp(p_hit, snap_u)
+			r_off = r_wind.lerp(r_hit, snap_u)
+		else:
+			# Phase 3: Heavy settle & smooth return to ready stance
+			var u := _smooth((t - 0.46) / 0.54)
+			var p_hit := Vector3(-0.24, -0.09, -0.12)
+			var r_hit := Vector3(-0.28, 0.48, 0.56)
+			p_off = p_hit.lerp(Vector3.ZERO, u)
+			r_off = r_hit.lerp(Vector3.ZERO, u)
+		pos += p_off
+		rot += r_off
+
+	hand.scale = Vector3.ONE * 0.84
+	hand.position = pos
+	hand.rotation = rot

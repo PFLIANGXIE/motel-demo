@@ -2,9 +2,9 @@ shader_type canvas_item;
 render_mode unshaded;
 
 uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_nearest;
-uniform vec2 pixel_resolution = vec2(480.0, 270.0);
-uniform float color_steps = 28.0;
-uniform float dither_strength = 0.65;
+uniform vec2 pixel_resolution = vec2(640.0, 360.0);
+uniform float color_steps = 36.0;
+uniform float dither_strength = 0.48;
 uniform bool enable_pixel = true;
 
 float bayer4(vec2 p) {
@@ -32,18 +32,18 @@ void fragment() {
 	vec3 col = texture(scene, uv).rgb;
 
 	// Subtle moody contrast & dark horror grading
-	col = pow(max(col, vec3(0.0)), vec3(1.06));
+	col = pow(max(col, vec3(0.0)), vec3(1.05));
 	float lum = dot(col, vec3(0.299, 0.587, 0.114));
 	col = mix(vec3(lum), col, 0.96);
 
-	// Subtle CRT/vignette framing
-	float edge = smoothstep(0.32, 0.96, length((SCREEN_UV - 0.5) * vec2(1.08, 0.94)));
-	col *= (1.0 - 0.24 * edge);
+	// Subtle vignette framing
+	float edge = smoothstep(0.34, 0.96, length((SCREEN_UV - 0.5) * vec2(1.08, 0.94)));
+	col *= (1.0 - 0.22 * edge);
 
 	if (enable_pixel) {
 		float b = bayer4(pix_coord) * dither_strength / color_steps;
 		col = floor(clamp(col + b, 0.0, 1.0) * color_steps + 0.5) / color_steps;
-		float g = (grain(floor(pix_coord) + mod(floor(TIME * 8.0), 61.0)) - 0.5) * 0.014;
+		float g = (grain(floor(pix_coord) + mod(floor(TIME * 8.0), 61.0)) - 0.5) * 0.012;
 		col = clamp(col + g, 0.0, 1.0);
 	}
 

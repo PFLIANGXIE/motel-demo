@@ -28,6 +28,15 @@ const FINISHES := {
 	"coal":            ["rusty_metal_02",       "2b2f30", 1.65, 0.58],
 	"trim":            ["painted_plaster_wall", "3f433f", 1.25, 0.76],
 	"brass":           ["rusty_metal_02",       "b09259", 1.85, 0.40],
+	"gilded":          ["rusty_metal_02",       "c8a252", 2.00, 0.34],
+	"chrome":          ["rusty_metal_02",       "b4bfc2", 1.90, 0.24],
+	"copper":          ["rusty_metal_02",       "9f6242", 1.80, 0.42],
+	"slate_roof":      ["brown_floor_tiles",    "2e343a", 0.90, 0.72],
+	"corrugated":      ["rusty_metal_shutter",  "545b5e", 1.15, 0.62],
+	"enamel_green":    ["painted_plaster_wall", "284d3a", 1.40, 0.30],
+	"leather_dark":    ["fabric_leather_02",    "2d2622", 4.60, 0.56],
+	"fabric_cuff":     ["denim_fabric",         "485156", 4.20, 0.94],
+	"porcelain":       ["painted_plaster_wall", "ded9cc", 1.60, 0.22],
 	"bone":            ["painted_plaster_wall", "c2bca4", 1.45, 0.62],
 	"red":             ["painted_plaster_wall", "8f2722", 1.25, 0.58],
 	"blue":            ["painted_plaster_wall", "3e5261", 1.25, 0.68],
@@ -81,8 +90,8 @@ static func create() -> Dictionary:
 		mat.roughness_texture = load(base + "_r.jpg")
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		mat.roughness = float(entry[3])
-		mat.metallic = 0.26 if key in ["steel", "brass", "coal", "oxide", "rust_iron"] else (0.10 if key == "dark_tile" else 0.0)
-		mat.metallic_specular = 0.52 if key in ["dark_tile", "ceramic", "mahogany", "brass"] else 0.34
+		mat.metallic = 0.32 if key in ["steel", "brass", "gilded", "chrome", "copper", "coal", "oxide", "rust_iron", "corrugated"] else (0.10 if key == "dark_tile" else 0.0)
+		mat.metallic_specular = 0.60 if key in ["dark_tile", "ceramic", "mahogany", "brass", "gilded", "chrome", "copper", "porcelain", "enamel_green"] else 0.34
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true
 		mat.uv1_scale = Vector3.ONE * float(entry[2])
