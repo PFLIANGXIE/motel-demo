@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>黑珀镇 AMBERFALL · 平面图设计工作站</title>
+<style>
+  :root {
+    --bg: #111315;
+    --panel: #181b1e;
+    --panel-2: #202428;
+    --border: #2e343a;
+    --text: #e8e4dc;
+    --muted: #98938a;
+    --amber: #e29642;
+    --amber-dim: rgba(226, 150, 66, 0.18);
+    --danger: #d9534f;
+    --ok: #5cb874;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei UI", "Segoe UI", system-ui, sans-serif;
+    overflow: hidden; user-select: none;
+  }
+  #app {
+    display: grid;
+    grid-template-rows: 48px 1fr 28px;
+    grid-template-columns: 236px 1fr 290px;
+    width: 100vw; height: 100vh;
+  }
+  /* Top Toolbar */
+  header {
+    grid-column: 1 / 4;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; padding: 0 12px;
+  }
+  .brand {
+    font-weight: 700; letter-spacing: 0.06em; color: var(--amber);
+    margin-right: 6px; font-size: 14px; white-space: nowrap;
+  }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
+  .btn {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 5px;
+    padding: 5px 10px; font-size: 12px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    transition: background .12s, border-color .12s;
+  }
+  .btn:hover { background: #292f35; border-color: #4a535c; }
+  .btn.active { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); }
+  .btn.primary { background: rgba(226,150,66,0.22); border-color: var(--amber); color: #ffd49e; }
+  .btn.primary:hover { background: rgba(226,150,66,0.34); }
+  .btn.danger:hover { border-color: var(--danger); color: #ff9c98; }
+  .spacer { flex: 1; }
+  input.top-input {
+    background: #121518; color: var(--text); border: 1px solid var(--border);
+    border-radius: 4px; padding: 4px 8px; font-size: 12px; width: 150px;
+  }
+
+  /* Left Palette */
+  aside.left {
+    background: var(--panel); border-right: 1px solid var(--border);
+    padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+  .sec-title {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--muted); margin-bottom: 6px; font-weight: 600;
+  }
+  .tool-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .preset-list { display: flex; flex-direction: column; gap: 5px; }
+  .preset-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 8px; border-radius: 5px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel-2); font-size: 12px;
+  }
+  .preset-item:hover { border-color: #555f68; }
+  .preset-item.active { border-color: var(--amber); background: var(--amber-dim); }
+  .swatch {
+    width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.25);
+  }
+  .floor-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .floor-btn {
+    padding: 6px 0; text-align: center; font-size: 12px; border-radius: 4px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text); cursor: pointer;
+  }
+  .floor-btn.active { background: var(--amber-dim); border-color: var(--amber); color: var(--amber); font-weight: 700; }
+
+  /* Canvas Workspace */
+  main {
+    position: relative; overflow: hidden; background: #0d0f11;
+  }
+  canvas#board {
+    display: block; width: 100%; height: 100%; cursor: crosshair;
+  }
+  .canvas-hint {
+    position: absolute; left: 12px; bottom: 12px;
+    background: rgba(16, 18, 20, 0.82); border: 1px solid var(--border);
+    padding: 6px 10px; border-radius: 5px; font-size: 11px; color: var(--muted);
+    pointer-events: none; line-height: 1.5;
+  }
+  .toast {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(20, 18, 15, 0.94); border: 1px solid var(--amber);
+    color: #ffd7a6; padding: 7px 14px; border-radius: 6px; font-size: 12px;
+    opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 20;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Right Inspector */
+  aside.right {
+    background: var(--panel); border-left: 1px solid var(--border);
+    padding: 10px 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+  .field label { font-size: 11px; color: var(--muted); }
+  .field input, .field select, .field textarea {
+    background: #121518; color: var(--text);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 6px 8px; font-size: 12px; font-family: inherit;
+  }
+  .field textarea { resize: vertical; min-height: 76px; line-height: 1.45; }
+  .field input:focus, .field select:focus, .field textarea:focus {
+    outline: none; border-color: var(--amber);
+  }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .row4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .checkbox-row {
+    display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text);
+    cursor: pointer; margin: 2px 0;
+  }
+  .item-list {
+    max-height: 180px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    border: 1px solid var(--border); border-radius: 5px; padding: 5px; background: #131619;
+  }
+  .list-row {
+    display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 4px;
+    font-size: 12px; cursor: pointer;
+  }
+  .list-row:hover { background: #22272c; }
+  .list-row.active { background: var(--amber-dim); color: var(--amber); }
+
+  /* Footer */
+  footer {
+    grid-column: 1 / 4;
+    background: #14171a; border-top: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; font-size: 11px; color: var(--muted);
+  }
+  .kbd {
+    display: inline-block; padding: 1px 4px; border: 1px solid #3c434a;
+    border-radius: 3px; background: #1e2226; color: #cfc9bf; font-family: Consolas, monospace;
+    font-size: 10px;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="brand">AMBERFALL · 平面图工作站</span>
+    <input id="mapName" class="top-input" value="第1章_苍白松汽车旅馆" title="地图名称" />
+    <input id="mapId" class="top-input" style="width:110px" value="01_motel" title="地图 ID（用于导出文件名）" />
+    <div class="sep"></div>
+    <button class="btn" id="btnUndo" title="撤销 Ctrl+Z">↶ 撤销</button>
+    <button class="btn" id="btnRedo" title="重做 Ctrl+Y">↷ 重做</button>
+    <button class="btn" id="btnCenter" title="重置视角">◎ 居中</button>
+    <div class="sep"></div>
+    <button class="btn" id="btnSample" title="载入苍白松汽车旅馆示例草图">★ 载入示例草图</button>
+    <button class="btn danger" id="btnClear" title="清空当前画布">✕ 清空</button>
+    <div class="spacer"></div>
+    <button class="btn" id="btnImport">📂 导入 JSON</button>
+    <input type="file" id="fileImport" accept=".json" style="display:none" />
+    <button class="btn" id="btnCopyMd" title="复制给 AI 的结构化文本摘要">📋 复制给 AI</button>
+    <button class="btn" id="btnExportPng" title="导出当前楼层高清图片">🖼 导出 PNG</button>
+    <button class="btn primary" id="btnExportJson" title="导出完整 JSON 文件">⬇ 导出 JSON</button>
+  </header>
+
+  <aside class="left">
+    <div>
+      <div class="sec-title">当前楼层</div>
+      <div class="floor-tabs" id="floorTabs"></div>
+      <label class="checkbox-row" style="margin-top:7px;">
+        <input type="checkbox" id="chkGhost" checked /> 显示相邻楼层半透明投影
+      </label>
+      <div class="row2" style="margin-top:6px;">
+        <div class="field" style="margin:0;">
+          <label>网格吸附</label>
+          <select id="snapStep">
+            <option value="0.5">0.5 米</option>
+            <option value="1" selected>1.0 米</option>
+            <option value="2">2.0 米</option>
+          </select>
+        </div>
+        <div class="field" style="margin:0;">
+          <label>楼层高度(m)</label>
+          <input type="number" id="floorHeight" value="3.4" step="0.2" min="2" max="10" />
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">操作模式</div>
+      <div class="tool-grid">
+        <button class="btn active" data-tool="block">▭ 画方块 <span class="kbd">B</span></button>
+        <button class="btn" data-tool="select">↖ 选择/调 <span class="kbd">V</span></button>
+        <button class="btn" data-tool="note">📝 文本提示 <span class="kbd">T</span></button>
+        <button class="btn" data-tool="pin">📍 功能点位 <span class="kbd">P</span></button>
+      </div>
+    </div>
+
+    <div>
+      <div class="sec-title">方块类型（画方块时使用）</div>
+      <div class="preset-list" id="blockPresets"></div>
+    </div>
+
+    <div>
+      <div class="sec-title">点位类型（功能点位时使用）</div>
+      <div class="preset-list" id="pinPresets"></div>
+    </div>
+  </aside>
+
+  <main id="canvasWrap">
+    <canvas id="board"></canvas>
+    <div id="toast" class="toast"></div>
+    <div class="canvas-hint">
+      <b>画方块(B)</b>：拖拽拉出矩形 &nbsp;|&nbsp; <b>选择(V)</b>：拖移 / 拖角缩放 / 双击改名 &nbsp;|&nbsp;
+      <b>视角</b>：滚轮缩放，<span class="kbd">Space</span>+左键 或 中键平移 &nbsp;|&nbsp;
+      <span class="kbd">Ctrl+D</span> 复制，<span class="kbd">Del</span> 删除
+    </div>
+  </main>
+
+  <aside class="right">
+    <div id="inspectorEmpty">
+      <div class="sec-title">地图全局备注（导出时一并给 AI）</div>
+      <div class="field">
+        <label>氛围 / 节奏 / 联动说明</label>
+        <textarea id="mapNotes" placeholder="例如：玩家从南侧公路进入，前院能远远看到 204 室发光的黑琥珀封层，但需后期带热融溶剂折返开启……"></textarea>
+      </div>
+      <div class="sec-title" style="margin-top:10px;">当前楼层元素列表（点击选中）</div>
+      <div class="item-list" id="elementList"></div>
+    </div>
+
+    <div id="inspectorBlock" style="display:none;">
+      <div class="sec-title">方块属性</div>
+      <div class="field">
+        <label>名称 / 房间标签（直接显示在图上）</label>
+        <input id="blkLabel" type="text" />
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label>类型</label>
+          <select id="blkType"></select>
+        </div>
+        <div class="field">
+          <label>所属楼层</label>
+          <select id="blkFloor"></select>
+        </div>
+      </div>
+      <div class="row4">
+        <div class="field"><label>X(m)</label><input id="blkX" type="number" step="0.5" /></div>
+        <div class="field"><label>Z(m)</label><input id="blkZ" type="number" step="0.5" /></div>
+        <div class="field"><label>宽W(m)</label><input id="blkW" type="number" step="0.5" min="0.5" /></div>
+        <div class="field"><label>深D(m)</label><input id="blkD" type="number" step="0.5" min="0.5" /></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>高度 H(m)</label><input id="blkH" type="number" step="0.2" min="0.2" /></div>
+        <div class="field"><label>材质/色调提示</label><input id="blkMat" type="text" placeholder="红砖/湿沥青/黑琥珀" /></div>
+      </div>
+      <div class="field">
+        <label>解锁条件 / 回溯要求（可选）</label>
+        <input id="blkReq" type="text" placeholder="例如：需后期热融溶剂 / 液压钳" />
+      </div>
+      <div class="field">
+        <label>文本提示 / 设计备注</label>
+        <textarea id="blkNote" placeholder="写下房间氛围、机关逻辑、内部陈设、视线引导等..."></textarea>
+      </div>
+      <div class="row2">
+        <button class="btn" id="btnDupSel">⧉ 复制 (Ctrl+D)</button>
+        <button class="btn danger" id="btnDelSel">🗑 删除 (Del)</button>
+      </div>
+    </div>
+
+    <div id="inspectorPin" style="display:none;">
+      <div class="sec-title">点位 / 文本提示属性</div>
+      <div class="field">
+        <label>标题（显示在平面图上）</label>
+        <input id="pinLabel" type="text" />
+      </div>
+      <div class="row2">
+        <div class="field"><label>点位类型</label><select id="pinType"></select></div>
+        <div class="field"><label>所属楼层</label><select id="pinFloor"></select></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>X (m)</label><input id="pinX" type="number" step="0.5" /></div>
+        <div class="field"><label>Z (m)</label><input id="pinZ" type="number" step="0.5" /></div>
+      </div>
+      <div class="field">
+        <label>关联道具 / 标志位 / 目标地图（可选）</label>
+        <input id="pinTag" type="text" placeholder="例如：amber_solvent / -> 02_town" />
+      </div>
+      <div class="field">
+        <label>详细文本提示</label>
+        <textarea id="pinNote" placeholder="写下你想表达的线索内容、机关触发说明、对话或氛围细节..."></textarea>
+      </div>
+      <div class="row2">
+        <button class="btn" id="btnDupPin">⧉ 复制 (Ctrl+D)</button>
+        <button class="btn danger" id="btnDelPin">🗑 删除 (Del)</button>
+      </div>
+    </div>
+  </aside>
+
+  <footer>
+    <span id="statusCoord">坐标: X 0.0m, Z 0.0m  |  缩放: 100%</span>
+    <span id="statusCounts">方块: 0  |  点位/提示: 0  |  已自动本地缓存</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const FLOORS = [
+    { id: 'B1', name: 'B1 地下', index: -1 },
+    { id: '1F', name: '1F 一层', index: 0 },
+    { id: '2F', name: '2F 二层', index: 1 },
+    { id: '3F', name: '3F 三层', index: 2 },
+  ];
+
+  const BLOCK_TYPES = {
+    room:      { name: '室内房间',     fill: 'rgba(138, 126, 108, 0.34)', stroke: '#c7b89e', h: 3.4, mat: '旧墙漆/木护墙' },
+    exterior:  { name: '室外路面/前院', fill: 'rgba(72, 92, 98, 0.32)',    stroke: '#7fa1ab', h: 0.2, mat: '湿沥青/雨雾' },
+    corridor:  { name: '走廊/连廊',     fill: 'rgba(104, 124, 118, 0.32)', stroke: '#9ab8ae', h: 3.0, mat: '水磨石/水泥' },
+    wall:      { name: '实心墙/建筑体', fill: 'rgba(130, 74, 60, 0.62)',   stroke: '#d47c66', h: 4.0, mat: '红砖/脏水泥' },
+    stairs:    { name: '楼梯/竖井',     fill: 'rgba(196, 154, 72, 0.36)',  stroke: '#e8bc66', h: 3.4, mat: '铁梯/水泥梯' },
+    door:      { name: '普通门/通道',   fill: 'rgba(92, 168, 122, 0.45)',  stroke: '#74d69c', h: 2.4, mat: '木门/铁门' },
+    amber_lock:{ name: '黑琥珀封锁(回溯)', fill: 'rgba(226, 128, 34, 0.52)', stroke: '#ffae42', h: 2.4, mat: '黑琥珀封层' },
+    lock:      { name: '上锁门/铁栅',   fill: 'rgba(204, 72, 68, 0.48)',   stroke: '#ff7b76', h: 2.4, mat: '锈铁栅/重锁' },
+    prop:      { name: '家具/大道具',   fill: 'rgba(118, 104, 138, 0.48)', stroke: '#b49ed4', h: 1.1, mat: '木柜/机器' },
+  };
+
+  const PIN_TYPES = {
+    note:   { name: '文本提示/备注', icon: '📝', color: '#e6cf8b' },
+    item:   { name: '拾取道具',     icon: '🔑', color: '#6fd69c' },
+    puzzle: { name: '机关/锁/回溯', icon: '🔒', color: '#ff9d42' },
+    doc:    { name: '文档/录音线索', icon: '📄', color: '#8ac4ff' },
+    portal: { name: '跨图入口/电车', icon: '🚃', color: '#c48aff' },
+    light:  { name: '光源/霓虹/黑珀', icon: '💡', color: '#ffd966' },
+    threat: { name: '次品威胁区',   icon: '⚠',  color: '#ff6660' },
+    spawn:  { name: '玩家出生点',   icon: '🧭', color: '#5ce1e6' },
+  };
+
+  const STORAGE_KEY = 'amberfall_floorplan_studio_v1';
+
+  let doc = {
+    schema: 'amberfall-floorplan-v1',
+    map_id: '01_motel',
+    map_name: '第1章_苍白松汽车旅馆',
+    floor_height: 3.4,
+    notes: '玩家从南侧雨雾公路进入前院；西侧前台拿钥匙与撬棍，东侧 204 室被黑琥珀封死（需第3章热融溶剂折返），北侧道闸通往锈铁老街，西北角为后期解锁的矿轨电车站台。',
+    blocks: [],
+    pins: [],
+  };
+
+  let currentFloor = '1F';
+  let currentTool = 'block';
+  let currentBlockType = 'room';
+  let currentPinType = 'note';
+  let showGhost = true;
+  let snapStep = 1.0;
+
+  let cam = { x: 0, z: 0, scale: 28 }; // pixels per meter
+  let selected = null; // { kind: 'block'|'pin', id: string }
+  let undoStack = [];
+  let redoStack = [];
+
+  let dragState = null;
+  let spaceDown = false;
+  let hoverWorld = { x: 0, z: 0 };
+
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const wrap = document.getElementById('canvasWrap');
+
+  const uid = (prefix) => prefix + '_' + Math.random().toString(36).slice(2, 8);
+  const snap = (v) => Math.round(v / snapStep) * snapStep;
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function snapshotState() {
+    undoStack.push(JSON.stringify(doc));
+    if (undoStack.length > 60) undoStack.shift();
+    redoStack = [];
+    saveLocal();
+  }
+
+  function saveLocal() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(doc)); } catch (_) {}
+  }
+
+  function worldToScreen(wx, wz) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: r.width * 0.5 + (wx - cam.x) * cam.scale,
+      y: r.height * 0.5 + (wz - cam.z) * cam.scale,
+    };
+  }
+
+  function screenToWorld(sx, sy) {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: cam.x + (sx - r.width * 0.5) / cam.scale,
+      z: cam.z + (sy - r.height * 0.5) / cam.scale,
+    };
+  }
+
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const r = wrap.getBoundingClientRect();
+    canvas.width = Math.max(1, Math.floor(r.width * dpr));
+    canvas.height = Math.max(1, Math.floor(r.height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    render();
+  }
+
+  function buildSampleMotel() {
+    return {
+      schema: 'amberfall-floorplan-v1',
+      map_id: '01_motel',
+      map_name: '第1章_苍白松汽车旅馆',
+      floor_height: 3.4,
+      notes: 'U形双层汽车旅馆箱庭：南侧雨雾公路进入前院；西翼一楼前台+洗衣房，东翼客房含 204 黑珀封门（后期回溯点），南东加油站地下储油井（2章液压钳回溯点），北侧公路道闸通往 02_town。',
+      blocks: [
+        { id: 'b_yard', floor: '1F', type: 'exterior', label: '雾中公路与旅馆前院', x: -10, z: -9, w: 20, d: 18, h: 0.2, mat: '湿沥青/积水反光', req: '', note: '中雨+浓雾，地面倒映西侧红霓虹与东侧黑珀微光' },
+        { id: 'b_office', floor: '1F', type: 'room', label: '旅馆前台办公室', x: -10, z: -2, w: 6, d: 7, h: 3.4, mat: '旧胡桃木/暗红地毯', req: '', note: '放置《登记簿》、道闸钥匙与工业撬棍' },
+        { id: 'b_laundry', floor: '1F', type: 'room', label: '投币自助洗衣房', x: -10, z: -8, w: 6, d: 5, h: 3.4, mat: '冷青瓷砖/锈铁机', req: '', note: '洗去住客现代标签的诡异现场，暗门连向配电间' },
+        { id: 'b_gas', floor: '1F', type: 'room', label: '加油站小店', x: 4, z: 4, w: 6, d: 5, h: 3.4, mat: '脏水泥/冷白日光灯', req: '', note: '通往地下储油井的铁栅盖位于柜台后' },
+        { id: 'b_r101', floor: '1F', type: 'room', label: '101 示范样板客房', x: 4, z: -4, w: 6, d: 6, h: 3.4, mat: '整齐对称陈设', req: '', note: '桌上放着未寄出的家书与歪斜挂画机关' },
+        { id: 'b_stair', floor: '1F', type: 'stairs', label: '东侧室外铁梯 (1F→2F)', x: 2.5, z: -8, w: 2, d: 4, h: 3.4, mat: '锈铁楼梯', req: '', note: '上至二层连廊' },
+        { id: 'b_gate', floor: '1F', type: 'lock', label: '公路道闸 GATE-01', x: 1, z: -9.5, w: 4, d: 1, h: 2.6, mat: '锈铁道闸', req: 'motel_gate_key', note: '开启后前往第2章：锈铁老街' },
+        { id: 'b_tram', floor: '1F', type: 'prop', label: '矿轨电车站台', x: -9.5, z: -9.5, w: 4.5, d: 1.5, h: 1.2, mat: '水泥月台/黄灯', req: 'tram_powered', note: '第2章变电所合闸后激活跨图往返' },
+        { id: 'b_2f_corr', floor: '2F', type: 'corridor', label: '二层室外木连廊', x: 2, z: -8, w: 2, d: 13, h: 3.0, mat: '湿木板/铁栏杆', req: '', note: '可俯瞰整个前院与红霓虹' },
+        { id: 'b_r204', floor: '2F', type: 'room', label: '204 室（异议者房间）', x: 4, z: -3, w: 6, d: 6, h: 3.4, mat: '黑珀渗漏木墙', req: '', note: '内部藏有真结局证物 1：《维护员誓词与异议录音》' },
+        { id: 'b_204_seal', floor: '2F', type: 'amber_lock', label: '204 黑琥珀封门', x: 3.5, z: -1, w: 1, d: 2, h: 2.4, mat: '脉动黑琥珀', req: 'amber_solvent', note: '前期可见不可进，需第3章带回工业热融溶剂融开' },
+        { id: 'b_b1_tank', floor: 'B1', type: 'room', label: '地下储油井与暗室', x: 3, z: 3, w: 7, d: 6, h: 3.0, mat: '潮湿砖墙/油管', req: 'bolt_cutters', note: '需第2章液压钳剪开铁栅折返探索，藏有次品威胁与撤离真相' },
+      ],
+      pins: [
+        { id: 'p_spawn', floor: '1F', type: 'spawn', label: '起点：雾中公路入口', x: 0, z: 7, tag: 'default', note: '开场正对苍白松红霓虹与雨雾前院' },
+        { id: 'p_ledger', floor: '1F', type: 'doc', label: '《旅馆登记簿》', x: -7, z: 1.5, tag: 'motel_ledger', note: '记录住客品相与“204室已由你封死”的批注' },
+        { id: 'p_bar', floor: '1F', type: 'item', label: '工业撬棍', x: -6.5, z: -0.5, tag: 'crowbar', note: '前台角落，拾取后可防身与撬箱' },
+        { id: 'p_neon', floor: '1F', type: 'light', label: '闪烁红霓虹招牌', x: -3.5, z: 1.5, tag: 'neon_red', note: '苍白松主视觉锚点' },
+        { id: 'p_portal', floor: '1F', type: 'portal', label: '前往第2章：锈铁老街', x: 3, z: -8.5, tag: '-> 02_town', note: '道闸打开后切图' },
+        { id: 'p_grate', floor: '1F', type: 'puzzle', label: '铁链封锁的地井盖', x: 7, z: 6.5, tag: 'bolt_cutters', note: '前期悬念：铁链太粗，需第2章液压钳折返剪断' },
+        { id: 'p_oath', floor: '2F', type: 'item', label: '证物1：誓词与录音', x: 7.5, z: 0, tag: 'oath_tape', note: '融开黑琥珀后在 204 室桌上回收' },
+        { id: 'p_stalker', floor: 'B1', type: 'threat', label: '半固化次品（巡逻）', x: 6.5, z: 6, tag: 'specimen_01', note: '低频发条咔哒声预警，可用撬棍击退或绕行' },
+      ],
+    };
+  }
+
+  function loadInitial() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.blocks) && Array.isArray(parsed.pins)) {
+          doc = parsed;
+          return;
+        }
+      }
+    } catch (_) {}
+    doc = buildSampleMotel();
+    saveLocal();
+  }
+
+  function syncTopAndGlobalUI() {
+    document.getElementById('mapName').value = doc.map_name || '';
+    document.getElementById('mapId').value = doc.map_id || '';
+    document.getElementById('floorHeight').value = doc.floor_height || 3.4;
+    document.getElementById('mapNotes').value = doc.notes || '';
+  }
+
+  function buildStaticMenus() {
+    // Floor tabs
+    const ft = document.getElementById('floorTabs');
+    ft.innerHTML = '';
+    const blkFloor = document.getElementById('blkFloor');
+    const pinFloor = document.getElementById('pinFloor');
+    blkFloor.innerHTML = '';
+    pinFloor.innerHTML = '';
+    FLOORS.forEach((f) => {
+      const b = document.createElement('button');
+      b.className = 'floor-btn' + (f.id === currentFloor ? ' active' : '');
+      b.textContent = f.id;
+      b.title = f.name;
+      b.onclick = () => { currentFloor = f.id; selected = null; updateFloorTabs(); updateInspector(); render(); };
+      ft.appendChild(b);
+
+      const o1 = new Option(f.name, f.id);
+      const o2 = new Option(f.name, f.id);
+      blkFloor.add(o1);
+      pinFloor.add(o2);
+    });
+
+    // Block presets
+    const bp = document.getElementById('blockPresets');
+    const blkType = document.getElementById('blkType');
+    bp.innerHTML = ''; blkType.innerHTML = '';
+    Object.entries(BLOCK_TYPES).forEach(([k, v]) => {
+      const div = document.createElement('div');
+      div.className = 'preset-item' + (k === currentBlockType ? ' active' : '');
+      div.dataset.key = k;
+      div.innerHTML = `<span class="swatch" style="background:${v.fill};border-color:${v.stroke}"></span><span>${v.name}</span>`;
+      div.onclick = () => { currentBlockType = k; setTool('block'); updatePresetHighlights(); };
+      bp.appendChild(div);
+      blkType.add(new Option(v.name, k));
+    });
+
+    // Pin presets
+    const pp = document.getElementById('pinPresets');
+    const pinType = document.getElementById('pinType');
+    pp.innerHTML = ''; pinType.innerHTML = '';
+    Object.entries(PIN_TYPES).forEach(([k, v]) => {
+      const div = document.createElement('div');
+      div.className = 'preset-item' + (k === currentPinType ? ' active' : '');
+      div.dataset.key = k;
+      div.innerHTML = `<span style="width:16px;text-align:center">${v.icon}</span><span style="color:${v.color}">${v.name}</span>`;
+      div.onclick = () => { currentPinType = k; setTool(k === 'note' ? 'note' : 'pin'); updatePresetHighlights(); };
+      pp.appendChild(div);
+      pinType.add(new Option(`${v.icon} ${v.name}`, k));
+    });
+  }
+
+  function updateFloorTabs() {
+    document.querySelectorAll('.floor-btn').forEach((b) => {
+      b.classList.toggle('active', b.textContent === currentFloor);
+    });
+  }
+
+  function updatePresetHighlights() {
+    document.querySelectorAll('#blockPresets .preset-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.key === currentBlockType);
+    });
+    document.querySelectorAll('#pinPresets .preset-item').forEach((el) => {
+      el.classList.toggle('active', el.dataset.key === currentPinType);
+    });
+  }
+
+  function setTool(t) {
+    currentTool = t;
+    if (t === 'note') currentPinType = 'note';
+    document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('active', b.dataset.tool === t));
+    canvas.style.cursor = (t === 'select') ? 'default' : 'crosshair';
+    updatePresetHighlights();
+  }
+
+  function getSelectedObj() {
+    if (!selected) return null;
+    if (selected.kind === 'block') return doc.blocks.find((b) => b.id === selected.id) || null;
+    return doc.pins.find((p) => p.id === selected.id) || null;
+  }
+
+  function updateElementList() {
+    const list = document.getElementById('elementList');
+    list.innerHTML = '';
+    const floorBlocks = doc.blocks.filter((b) => b.floor === currentFloor);
+    const floorPins = doc.pins.filter((p) => p.floor === currentFloor);
+    floorBlocks.forEach((b) => {
+      const t = BLOCK_TYPES[b.type] || BLOCK_TYPES.room;
+      const row = document.createElement('div');
+      row.className = 'list-row' + (selected && selected.id === b.id ? ' active' : '');
+      row.innerHTML = `<span class="swatch" style="background:${t.fill};border-color:${t.stroke};width:10px;height:10px"></span><span>${b.label || t.name} (${b.w}×${b.d}m)</span>`;
+      row.onclick = () => { selected = { kind: 'block', id: b.id }; setTool('select'); updateInspector(); render(); };
+      list.appendChild(row);
+    });
+    floorPins.forEach((p) => {
+      const t = PIN_TYPES[p.type] || PIN_TYPES.note;
+      const row = document.createElement('div');
+      row.className = 'list-row' + (selected && selected.id === p.id ? ' active' : '');
+      row.innerHTML = `<span>${t.icon}</span><span>${p.label || t.name}</span>`;
+      row.onclick = () => { selected = { kind: 'pin', id: p.id }; setTool('select'); updateInspector(); render(); };
+      list.appendChild(row);
+    });
+    if (!floorBlocks.length && !floorPins.length) {
+      list.innerHTML = '<div style="font-size:11px;color:#777;padding:6px;">当前楼层为空，在画布拖拽即可绘制方块。</div>';
+    }
+    document.getElementById('statusCounts').textContent = `方块: ${doc.blocks.length}  |  点位/提示: ${doc.pins.length}  |  当前层: ${currentFloor}`;
+  }
+
+  function updateInspector() {
+    const obj = getSelectedObj();
+    document.getElementById('inspectorEmpty').style.display = obj ? 'none' : 'block';
+    document.getElementById('inspectorBlock').style.display = (obj && selected.kind === 'block') ? 'block' : 'none';
+    document.getElementById('inspectorPin').style.display = (obj && selected.kind === 'pin') ? 'block' : 'none';
+    updateElementList();
+    if (!obj) return;
+    if (selected.kind === 'block') {
+      document.getElementById('blkLabel').value = obj.label || '';
+      document.getElementById('blkType').value = obj.type || 'room';
+      document.getElementById('blkFloor').value = obj.floor || currentFloor;
+      document.getElementById('blkX').value = obj.x;
+      document.getElementById('blkZ').value = obj.z;
+      document.getElementById('blkW').value = obj.w;
+      document.getElementById('blkD').value = obj.d;
+      document.getElementById('blkH').value = obj.h ?? 3.4;
+      document.getElementById('blkMat').value = obj.mat || '';
+      document.getElementById('blkReq').value = obj.req || '';
+      document.getElementById('blkNote').value = obj.note || '';
+    } else {
+      document.getElementById('pinLabel').value = obj.label || '';
+      document.getElementById('pinType').value = obj.type || 'note';
+      document.getElementById('pinFloor').value = obj.floor || currentFloor;
+      document.getElementById('pinX').value = obj.x;
+      document.getElementById('pinZ').value = obj.z;
+      document.getElementById('pinTag').value = obj.tag || '';
+      document.getElementById('pinNote').value = obj.note || '';
+    }
+  }
+
+  // Hit testing
+  function getResizeHandles(b) {
+    const p1 = worldToScreen(b.x, b.z);
+    const p2 = worldToScreen(b.x + b.w, b.z + b.d);
+    const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5;
+    return [
+      { id: 'nw', x: p1.x, y: p1.y }, { id: 'n', x: mx, y: p1.y }, { id: 'ne', x: p2.x, y: p1.y },
+      { id: 'e', x: p2.x, y: my }, { id: 'se', x: p2.x, y: p2.y }, { id: 's', x: mx, y: p2.y },
+      { id: 'sw', x: p1.x, y: p2.y }, { id: 'w', x: p1.x, y: my },
+    ];
+  }
+
+  function hitTest(sx, sy) {
+    // 1. Check resize handles of currently selected block
+    if (selected && selected.kind === 'block') {
+      const b = getSelectedObj();
+      if (b && b.floor === currentFloor) {
+        for (const h of getResizeHandles(b)) {
+          if (Math.hypot(sx - h.x, sy - h.y) <= 8) return { kind: 'handle', handle: h.id, obj: b };
+        }
+      }
+    }
+    // 2. Check pins on current floor (top priority over blocks)
+    const pins = doc.pins.filter((p) => p.floor === currentFloor);
+    for (let i = pins.length - 1; i >= 0; i--) {
+      const p = pins[i];
+      const sp = worldToScreen(p.x, p.z);
+      if (Math.hypot(sx - sp.x, sy - sp.y) <= 14) return { kind: 'pin', obj: p };
+    }
+    // 3. Check blocks on current floor (reverse draw order, smallest area preferred if overlapping)
+    const w = screenToWorld(sx, sy);
+    const hits = doc.blocks.filter((b) =>
+      b.floor === currentFloor && w.x >= b.x && w.x <= b.x + b.w && w.z >= b.z && w.z <= b.z + b.d
+    );
+    if (hits.length) {
+      hits.sort((a, b) => (a.w * a.d) - (b.w * b.d));
+      return { kind: 'block', obj: hits[0] };
+    }
+    return null;
+  }
+
+  // Rendering
+  function render(targetCtx = ctx, customSize = null) {
+    const r = customSize || canvas.getBoundingClientRect();
+    const W = r.width, H = r.height;
+    targetCtx.clearRect(0, 0, W, H);
+    targetCtx.fillStyle = '#0d0f11';
+    targetCtx.fillRect(0, 0, W, H);
+
+    const toScr = (wx, wz) => ({
+      x: W * 0.5 + (wx - cam.x) * cam.scale,
+      y: H * 0.5 + (wz - cam.z) * cam.scale,
+    });
+
+    // Grid
+    const minW = { x: cam.x - W * 0.5 / cam.scale, z: cam.z - H * 0.5 / cam.scale };
+    const maxW = { x: cam.x + W * 0.5 / cam.scale, z: cam.z + H * 0.5 / cam.scale };
+    const step = cam.scale < 14 ? 5 : 1;
+    targetCtx.lineWidth = 1;
+    for (let gx = Math.floor(minW.x / step) * step; gx <= maxW.x; gx += step) {
+      const sx = toScr(gx, 0).x;
+      targetCtx.strokeStyle = (gx === 0) ? 'rgba(226,150,66,0.35)' : (gx % 5 === 0 ? '#1f2429' : '#161a1e');
+      targetCtx.beginPath(); targetCtx.moveTo(sx, 0); targetCtx.lineTo(sx, H); targetCtx.stroke();
+      if (gx % 5 === 0 && cam.scale >= 12) {
+        targetCtx.fillStyle = '#5a6169'; targetCtx.font = '10px Consolas, monospace';
+        targetCtx.fillText(`${gx}m`, sx + 3, 12);
+      }
+    }
+    for (let gz = Math.floor(minW.z / step) * step; gz <= maxW.z; gz += step) {
+      const sy = toScr(0, gz).y;
+      targetCtx.strokeStyle = (gz === 0) ? 'rgba(226,150,66,0.35)' : (gz % 5 === 0 ? '#1f2429' : '#161a1e');
+      targetCtx.beginPath(); targetCtx.moveTo(0, sy); targetCtx.lineTo(W, sy); targetCtx.stroke();
+      if (gz % 5 === 0 && cam.scale >= 12) {
+        targetCtx.fillStyle = '#5a6169'; targetCtx.font = '10px Consolas, monospace';
+        targetCtx.fillText(`${gz}m`, 4, sy - 3);
+      }
+    }
+
+    // Compass N / S / E / W
+    targetCtx.fillStyle = 'rgba(226,150,66,0.45)';
+    targetCtx.font = 'bold 11px Consolas, monospace';
+    targetCtx.fillText('N (-Z)', W * 0.5 - 18, 16);
+    targetCtx.fillText('S (+Z)', W * 0.5 - 18, H - 8);
+
+    // Adjacent floor ghost projection
+    if (showGhost) {
+      const curIdx = FLOORS.find((f) => f.id === currentFloor)?.index ?? 0;
+      doc.blocks.forEach((b) => {
+        const bIdx = FLOORS.find((f) => f.id === b.floor)?.index ?? 0;
+        if (Math.abs(bIdx - curIdx) !== 1) return;
+        const p = toScr(b.x, b.z);
+        targetCtx.save();
+        targetCtx.setLineDash([4, 4]);
+        targetCtx.fillStyle = 'rgba(120, 130, 140, 0.06)';
+        targetCtx.strokeStyle = 'rgba(140, 155, 170, 0.22)';
+        targetCtx.lineWidth = 1;
+        targetCtx.fillRect(p.x, p.y, b.w * cam.scale, b.d * cam.scale);
+        targetCtx.strokeRect(p.x, p.y, b.w * cam.scale, b.d * cam.scale);
+        targetCtx.restore();
+      });
+    }
+
+    // Current floor blocks (larger exteriors first, smaller props/doors on top)
+    const order = { exterior: 0, room: 1, corridor: 2, wall: 3, stairs: 4, prop: 5, door: 6, lock: 7, amber_lock: 8 };
+    const blocks = doc.blocks
+      .filter((b) => b.floor === currentFloor)
+      .sort((a, b) => (order[a.type] ?? 5) - (order[b.type] ?? 5));
+
+    blocks.forEach((b) => {
+      const t = BLOCK_TYPES[b.type] || BLOCK_TYPES.room;
+      const p = toScr(b.x, b.z);
+      const pw = b.w * cam.scale, pd = b.d * cam.scale;
+      const isSel = selected && selected.kind === 'block' && selected.id === b.id;
+
+      targetCtx.fillStyle = t.fill;
+      targetCtx.fillRect(p.x, p.y, pw, pd);
+
+      // Stair hatching
+      if (b.type === 'stairs') {
+        targetCtx.strokeStyle = 'rgba(232,188,102,0.45)';
+        targetCtx.lineWidth = 1;
+        const steps = Math.max(3, Math.floor(Math.max(pw, pd) / 8));
+        for (let i = 1; i < steps; i++) {
+          targetCtx.beginPath();
+          if (pd >= pw) {
+            const yy = p.y + (pd * i) / steps;
+            targetCtx.moveTo(p.x, yy); targetCtx.lineTo(p.x + pw, yy);
+          } else {
+            const xx = p.x + (pw * i) / steps;
+            targetCtx.moveTo(xx, p.y); targetCtx.lineTo(xx, p.y + pd);
+          }
+          targetCtx.stroke();
+        }
+      }
+
+      targetCtx.strokeStyle = isSel ? '#ffd285' : t.stroke;
+      targetCtx.lineWidth = isSel ? 2.4 : 1.4;
+      targetCtx.strokeRect(p.x, p.y, pw, pd);
+
+      // Label & dimensions
+      targetCtx.save();
+      targetCtx.beginPath();
+      targetCtx.rect(p.x + 2, p.y + 2, Math.max(0, pw - 4), Math.max(0, pd - 4));
+      targetCtx.clip();
+      const title = b.label || t.name;
+      targetCtx.fillStyle = '#f2ede4';
+      targetCtx.font = `600 ${clamp(Math.round(cam.scale * 0.44), 11, 14)}px "Microsoft YaHei UI", sans-serif`;
+      targetCtx.fillText(title, p.x + 6, p.y + 18);
+      if (pd > 34) {
+        targetCtx.fillStyle = 'rgba(220,214,202,0.72)';
+        targetCtx.font = '10px Consolas, monospace';
+        const sub = `${b.w}×${b.d}m` + (b.req ? `  [需:${b.req}]` : '');
+        targetCtx.fillText(sub, p.x + 6, p.y + 32);
+      }
+      if (b.note && pd > 52 && pw > 80) {
+        targetCtx.fillStyle = 'rgba(226,186,130,0.75)';
+        targetCtx.font = '10px "Microsoft YaHei UI", sans-serif';
+        targetCtx.fillText(b.note.slice(0, 26) + (b.note.length > 26 ? '…' : ''), p.x + 6, p.y + 46);
+      }
+      targetCtx.restore();
+
+      if (isSel && !customSize) {
+        getResizeHandles(b).forEach((h) => {
+          targetCtx.fillStyle = '#181b1e';
+          targetCtx.strokeStyle = '#ffd285';
+          targetCtx.lineWidth = 1.6;
+          targetCtx.fillRect(h.x - 4, h.y - 4, 8, 8);
+          targetCtx.strokeRect(h.x - 4, h.y - 4, 8, 8);
+        });
+      }
+    });
+
+    // Drawing preview rectangle
+    if (dragState && dragState.mode === 'create_block') {
+      const rx = Math.min(dragState.x0, dragState.x1);
+      const rz = Math.min(dragState.z0, dragState.z1);
+      const rw = Math.abs(dragState.x1 - dragState.x0);
+      const rd = Math.abs(dragState.z1 - dragState.z0);
+      const p = toScr(rx, rz);
+      const t = BLOCK_TYPES[currentBlockType];
+      targetCtx.fillStyle = t.fill;
+      targetCtx.strokeStyle = '#ffd285';
+      targetCtx.setLineDash([5, 3]);
+      targetCtx.fillRect(p.x, p.y, rw * cam.scale, rd * cam.scale);
+      targetCtx.strokeRect(p.x, p.y, rw * cam.scale, rd * cam.scale);
+      targetCtx.setLineDash([]);
+      targetCtx.fillStyle = '#ffd285';
+      targetCtx.font = 'bold 12px Consolas, monospace';
+      targetCtx.fillText(`${rw.toFixed(1)}m × ${rd.toFixed(1)}m`, p.x + 6, p.y - 6);
+    }
+
+    // Current floor pins & text notes
+    doc.pins.filter((p) => p.floor === currentFloor).forEach((pin) => {
+      const t = PIN_TYPES[pin.type] || PIN_TYPES.note;
+      const sp = toScr(pin.x, pin.z);
+      const isSel = selected && selected.kind === 'pin' && selected.id === pin.id;
+
+      targetCtx.beginPath();
+      targetCtx.arc(sp.x, sp.y, isSel ? 12 : 10, 0, Math.PI * 2);
+      targetCtx.fillStyle = 'rgba(18, 20, 23, 0.92)';
+      targetCtx.fill();
+      targetCtx.lineWidth = isSel ? 2.4 : 1.6;
+      targetCtx.strokeStyle = isSel ? '#ffffff' : t.color;
+      targetCtx.stroke();
+
+      targetCtx.font = '12px "Segoe UI Emoji", sans-serif';
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      targetCtx.fillStyle = t.color;
+      targetCtx.fillText(t.icon, sp.x, sp.y + 0.5);
+      targetCtx.textAlign = 'left';
+      targetCtx.textBaseline = 'alphabetic';
+
+      // Callout pill next to pin
+      const text = pin.label || t.name;
+      targetCtx.font = '600 11px "Microsoft YaHei UI", sans-serif';
+      const tw = targetCtx.measureText(text).width;
+      const bx = sp.x + 14, by = sp.y - 10;
+      targetCtx.fillStyle = 'rgba(16, 18, 21, 0.88)';
+      targetCtx.strokeStyle = isSel ? '#ffd285' : 'rgba(255,255,255,0.16)';
+      targetCtx.lineWidth = 1;
+      targetCtx.fillRect(bx, by, tw + 12, 20);
+      targetCtx.strokeRect(bx, by, tw + 12, 20);
+      targetCtx.fillStyle = t.color;
+      targetCtx.fillText(text, bx + 6, by + 14);
+    });
+  }
+
+  // Mouse interactions
+  canvas.addEventListener('mousedown', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    if (e.button === 1 || (e.button === 0 && spaceDown)) {
+      dragState = { mode: 'pan', sx, sy, cx: cam.x, cz: cam.z };
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
+    if (e.button !== 0) return;
+    const w = screenToWorld(sx, sy);
+
+    if (currentTool === 'note' || currentTool === 'pin') {
+      snapshotState();
+      const pt = currentTool === 'note' ? 'note' : currentPinType;
+      const def = PIN_TYPES[pt];
+      const pin = {
+        id: uid('p'), floor: currentFloor, type: pt,
+        label: def.name, x: snap(w.x), z: snap(w.z), tag: '', note: '',
+      };
+      doc.pins.push(pin);
+      selected = { kind: 'pin', id: pin.id };
+      saveLocal();
+      updateInspector();
+      render();
+      document.getElementById('pinLabel').focus();
+      document.getElementById('pinLabel').select();
+      return;
+    }
+
+    if (currentTool === 'block') {
+      const sxw = snap(w.x), szw = snap(w.z);
+      dragState = { mode: 'create_block', x0: sxw, z0: szw, x1: sxw, z1: szw };
+      return;
+    }
+
+    // Select / move / resize
+    const hit = hitTest(sx, sy);
+    if (!hit) {
+      selected = null;
+      updateInspector();
+      render();
+      return;
+    }
+    if (hit.kind === 'handle') {
+      snapshotState();
+      dragState = {
+        mode: 'resize', handle: hit.handle, obj: hit.obj,
+        orig: { x: hit.obj.x, z: hit.obj.z, w: hit.obj.w, d: hit.obj.d },
+      };
+      return;
+    }
+    selected = { kind: hit.kind, id: hit.obj.id };
+    snapshotState();
+    dragState = {
+      mode: 'move', kind: hit.kind, obj: hit.obj,
+      startW: w, origX: hit.obj.x, origZ: hit.obj.z,
+    };
+    updateInspector();
+    render();
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const sx = e.clientX - r.left, sy = e.clientY - r.top;
+    hoverWorld = screenToWorld(sx, sy);
+    document.getElementById('statusCoord').textContent =
+      `坐标: X ${snap(hoverWorld.x).toFixed(1)}m, Z ${snap(hoverWorld.z).toFixed(1)}m  |  缩放: ${Math.round(cam.scale / 28 * 100)}%`;
+
+    if (!dragState) return;
+    if (dragState.mode === 'pan') {
+      cam.x = dragState.cx - (sx - dragState.sx) / cam.scale;
+      cam.z = dragState.cz - (sy - dragState.sy) / cam.scale;
+      render();
+      return;
+    }
+    if (dragState.mode === 'create_block') {
+      dragState.x1 = snap(hoverWorld.x);
+      dragState.z1 = snap(hoverWorld.z);
+      render();
+      return;
+    }
+    if (dragState.mode === 'move') {
+      const dx = hoverWorld.x - dragState.startW.x;
+      const dz = hoverWorld.z - dragState.startW.z;
+      dragState.obj.x = snap(dragState.origX + dx);
+      dragState.obj.z = snap(dragState.origZ + dz);
+      updateInspector();
+      render();
+      return;
+    }
+    if (dragState.mode === 'resize') {
+      const b = dragState.obj, o = dragState.orig, h = dragState.handle;
+      const wx = snap(hoverWorld.x), wz = snap(hoverWorld.z);
+      let x1 = o.x, z1 = o.z, x2 = o.x + o.w, z2 = o.z + o.d;
+      if (h.includes('w')) x1 = Math.min(wx, x2 - snapStep);
+      if (h.includes('e')) x2 = Math.max(wx, x1 + snapStep);
+      if (h.includes('n')) z1 = Math.min(wz, z2 - snapStep);
+      if (h.includes('s')) z2 = Math.max(wz, z1 + snapStep);
+      b.x = x1; b.z = z1; b.w = Math.max(snapStep, +(x2 - x1).toFixed(2)); b.d = Math.max(snapStep, +(z2 - z1).toFixed(2));
+      updateInspector();
+      render();
+    }
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!dragState) return;
+    if (dragState.mode === 'pan') {
+      canvas.style.cursor = currentTool === 'select' ? 'default' : 'crosshair';
+    } else if (dragState.mode === 'create_block') {
+      const rx = Math.min(dragState.x0, dragState.x1);
+      const rz = Math.min(dragState.z0, dragState.z1);
+      const rw = Math.abs(dragState.x1 - dragState.x0);
+      const rd = Math.abs(dragState.z1 - dragState.z0);
+      if (rw >= 0.5 && rd >= 0.5) {
+        snapshotState();
+        const def = BLOCK_TYPES[currentBlockType];
+        const b = {
+          id: uid('b'), floor: currentFloor, type: currentBlockType,
+          label: def.name, x: rx, z: rz, w: +rw.toFixed(2), d: +rd.toFixed(2),
+          h: def.h, mat: def.mat, req: '', note: '',
+        };
+        doc.blocks.push(b);
+        selected = { kind: 'block', id: b.id };
+        saveLocal();
+        updateInspector();
+      }
+    } else {
+      saveLocal();
+    }
+    dragState = null;
+    render();
+  });
+
+  canvas.addEventListener('dblclick', (e) => {
+    const r = canvas.getBoundingClientRect();
+    const hit = hitTest(e.clientX - r.left, e.clientY - r.top);
+    if (!hit || hit.kind === 'handle') return;
+    selected = { kind: hit.kind, id: hit.obj.id };
+    updateInspector();
+    render();
+    const inp = document.getElementById(hit.kind === 'block' ? 'blkLabel' : 'pinLabel');
+    inp.focus(); inp.select();
+  });
+
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    cam.scale = clamp(cam.scale * factor, 8, 90);
+    render();
+  }, { passive: false });
+
+  // Actions
+  function deleteSelected() {
+    if (!selected) return;
+    snapshotState();
+    if (selected.kind === 'block') doc.blocks = doc.blocks.filter((b) => b.id !== selected.id);
+    else doc.pins = doc.pins.filter((p) => p.id !== selected.id);
+    selected = null;
+    saveLocal();
+    updateInspector();
+    render();
+  }
+
+  function duplicateSelected() {
+    const obj = getSelectedObj();
+    if (!obj) return;
+    snapshotState();
+    const copy = JSON.parse(JSON.stringify(obj));
+    copy.id = uid(selected.kind === 'block' ? 'b' : 'p');
+    copy.x += 1; copy.z += 1;
+    if (selected.kind === 'block') doc.blocks.push(copy);
+    else doc.pins.push(copy);
+    selected = { kind: selected.kind, id: copy.id };
+    saveLocal();
+    updateInspector();
+    render();
+    showToast('已复制选中元素');
+  }
+
+  function undo() {
+    if (!undoStack.length) return;
+    redoStack.push(JSON.stringify(doc));
+    doc = JSON.parse(undoStack.pop());
+    selected = null;
+    syncTopAndGlobalUI();
+    saveLocal();
+    updateInspector();
+    render();
+    showToast('已撤销');
+  }
+
+  function redo() {
+    if (!redoStack.length) return;
+    undoStack.push(JSON.stringify(doc));
+    doc = JSON.parse(redoStack.pop());
+    selected = null;
+    syncTopAndGlobalUI();
+    saveLocal();
+    updateInspector();
+    render();
+    showToast('已重做');
+  }
+
+  function buildMarkdownSummary() {
+    const lines = [];
+    lines.push(`# 平面图设计：${doc.map_name} (\`${doc.map_id}\`)`);
+    lines.push(`- 单层层高：${doc.floor_height}m`);
+    if (doc.notes) lines.push(`- 全局说明：${doc.notes}`);
+    lines.push('');
+    FLOORS.forEach((f) => {
+      const bs = doc.blocks.filter((b) => b.floor === f.id);
+      const ps = doc.pins.filter((p) => p.floor === f.id);
+      if (!bs.length && !ps.length) return;
+      lines.push(`## ${f.name}`);
+      if (bs.length) {
+        lines.push('### 空间方块（单位：米，Godot XZ 坐标）');
+        bs.forEach((b) => {
+          const t = BLOCK_TYPES[b.type]?.name || b.type;
+          const extra = [
+            b.mat ? `材质:${b.mat}` : '',
+            b.req ? `解锁条件:${b.req}` : '',
+            b.note ? `备注:${b.note}` : '',
+          ].filter(Boolean).join(' | ');
+          lines.push(`- **[${t}] ${b.label}**：X=${b.x}..${+(b.x+b.w).toFixed(2)}, Z=${b.z}..${+(b.z+b.d).toFixed(2)} (${b.w}×${b.d}×${b.h}m)${extra ? ' — ' + extra : ''}`);
+        });
+      }
+      if (ps.length) {
+        lines.push('### 文本提示与点位');
+        ps.forEach((p) => {
+          const t = PIN_TYPES[p.type]?.name || p.type;
+          const extra = [p.tag ? `关联:${p.tag}` : '', p.note ? `说明:${p.note}` : ''].filter(Boolean).join(' | ');
+          lines.push(`- **[${t}] ${p.label}** @ (${p.x}, ${p.z})${extra ? ' — ' + extra : ''}`);
+        });
+      }
+      lines.push('');
+    });
+    return lines.join('\n');
+  }
+
+  function exportJson() {
+    const payload = {
+      ...doc,
+      exported_at: new Date().toISOString(),
+      markdown_summary: buildMarkdownSummary(),
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${(doc.map_id || 'map').replace(/[^a-zA-Z0-9_-]/g, '_')}.ambermap.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    showToast('已导出 .ambermap.json（放进 E:/Cry/Amberfall/design/maps/ 或直接发给我）');
+  }
+
+  function exportPng() {
+    const off = document.createElement('canvas');
+    off.width = 1600; off.height = 1000;
+    const octx = off.getContext('2d');
+    render(octx, { width: 1600, height: 1000 });
+    octx.fillStyle = 'rgba(16,18,21,0.88)';
+    octx.fillRect(14, 14, 420, 36);
+    octx.strokeStyle = '#e29642';
+    octx.strokeRect(14, 14, 420, 36);
+    octx.fillStyle = '#ffd7a6';
+    octx.font = 'bold 14px "Microsoft YaHei UI", sans-serif';
+    octx.fillText(`${doc.map_name} [${currentFloor}] (${doc.map_id})`, 26, 37);
+    const a = document.createElement('a');
+    a.href = off.toDataURL('image/png');
+    a.download = `${doc.map_id || 'map'}_${currentFloor}.png`;
+    a.click();
+    showToast(`已导出 ${currentFloor} 平面图 PNG`);
+  }
+
+  // Bind inspector inputs
+  function bindInput(id, onChange) {
+    const el = document.getElementById(id);
+    el.addEventListener('input', () => { onChange(el.value); saveLocal(); render(); updateElementList(); });
+  }
+  bindInput('mapName', (v) => doc.map_name = v);
+  bindInput('mapId', (v) => doc.map_id = v);
+  bindInput('floorHeight', (v) => doc.floor_height = parseFloat(v) || 3.4);
+  bindInput('mapNotes', (v) => doc.notes = v);
+
+  bindInput('blkLabel', (v) => { const o = getSelectedObj(); if (o) o.label = v; });
+  bindInput('blkType', (v) => { const o = getSelectedObj(); if (o) o.type = v; });
+  bindInput('blkFloor', (v) => { const o = getSelectedObj(); if (o) { o.floor = v; currentFloor = v; updateFloorTabs(); } });
+  bindInput('blkX', (v) => { const o = getSelectedObj(); if (o) o.x = parseFloat(v) || 0; });
+  bindInput('blkZ', (v) => { const o = getSelectedObj(); if (o) o.z = parseFloat(v) || 0; });
+  bindInput('blkW', (v) => { const o = getSelectedObj(); if (o) o.w = Math.max(0.5, parseFloat(v) || 0.5); });
+  bindInput('blkD', (v) => { const o = getSelectedObj(); if (o) o.d = Math.max(0.5, parseFloat(v) || 0.5); });
+  bindInput('blkH', (v) => { const o = getSelectedObj(); if (o) o.h = Math.max(0.2, parseFloat(v) || 3.4); });
+  bindInput('blkMat', (v) => { const o = getSelectedObj(); if (o) o.mat = v; });
+  bindInput('blkReq', (v) => { const o = getSelectedObj(); if (o) o.req = v; });
+  bindInput('blkNote', (v) => { const o = getSelectedObj(); if (o) o.note = v; });
+
+  bindInput('pinLabel', (v) => { const o = getSelectedObj(); if (o) o.label = v; });
+  bindInput('pinType', (v) => { const o = getSelectedObj(); if (o) o.type = v; });
+  bindInput('pinFloor', (v) => { const o = getSelectedObj(); if (o) { o.floor = v; currentFloor = v; updateFloorTabs(); } });
+  bindInput('pinX', (v) => { const o = getSelectedObj(); if (o) o.x = parseFloat(v) || 0; });
+  bindInput('pinZ', (v) => { const o = getSelectedObj(); if (o) o.z = parseFloat(v) || 0; });
+  bindInput('pinTag', (v) => { const o = getSelectedObj(); if (o) o.tag = v; });
+  bindInput('pinNote', (v) => { const o = getSelectedObj(); if (o) o.note = v; });
+
+  // Buttons & hotkeys
+  document.querySelectorAll('[data-tool]').forEach((b) => b.onclick = () => setTool(b.dataset.tool));
+  document.getElementById('chkGhost').onchange = (e) => { showGhost = e.target.checked; render(); };
+  document.getElementById('snapStep').onchange = (e) => { snapStep = parseFloat(e.target.value) || 1.0; };
+  document.getElementById('btnUndo').onclick = undo;
+  document.getElementById('btnRedo').onclick = redo;
+  document.getElementById('btnCenter').onclick = () => { cam = { x: 0, z: 0, scale: 28 }; render(); };
+  document.getElementById('btnDelSel').onclick = deleteSelected;
+  document.getElementById('btnDelPin').onclick = deleteSelected;
+  document.getElementById('btnDupSel').onclick = duplicateSelected;
+  document.getElementById('btnDupPin').onclick = duplicateSelected;
+  document.getElementById('btnExportJson').onclick = exportJson;
+  document.getElementById('btnExportPng').onclick = exportPng;
+  document.getElementById('btnCopyMd').onclick = async () => {
+    const md = buildMarkdownSummary();
+    try {
+      await navigator.clipboard.writeText(md);
+      showToast('已复制结构化平面图摘要到剪贴板，可直接粘贴发给我！');
+    } catch (_) {
+      prompt('复制以下内容发给我：', md);
+    }
+  };
+  document.getElementById('btnSample').onclick = () => {
+    snapshotState();
+    doc = buildSampleMotel();
+    selected = null; currentFloor = '1F';
+    syncTopAndGlobalUI(); updateFloorTabs(); saveLocal(); updateInspector(); render();
+    showToast('已载入第1章苍白松汽车旅馆草图模板');
+  };
+  document.getElementById('btnClear').onclick = () => {
+    if (!confirm('确定清空当前画布的所有楼层方块与点位？')) return;
+    snapshotState();
+    doc.blocks = []; doc.pins = []; selected = null;
+    saveLocal(); updateInspector(); render();
+    showToast('画布已清空');
+  };
+  document.getElementById('btnImport').onclick = () => document.getElementById('fileImport').click();
+  document.getElementById('fileImport').onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (!Array.isArray(parsed.blocks)) throw new Error('invalid');
+        snapshotState();
+        doc = { ...doc, ...parsed, pins: parsed.pins || [] };
+        selected = null;
+        syncTopAndGlobalUI(); saveLocal(); updateInspector(); render();
+        showToast('已导入平面图：' + (doc.map_name || file.name));
+      } catch (_) {
+        showToast('导入失败：JSON 格式无效');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
+  };
+
+  window.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    const editing = tag === 'input' || tag === 'textarea' || tag === 'select';
+    if (e.code === 'Space' && !editing) { spaceDown = true; canvas.style.cursor = 'grab'; e.preventDefault(); return; }
+    if (editing) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); undo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSelected(); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { deleteSelected(); return; }
+    if (e.key.toLowerCase() === 'b') setTool('block');
+    else if (e.key.toLowerCase() === 'v') setTool('select');
+    else if (e.key.toLowerCase() === 't') setTool('note');
+    else if (e.key.toLowerCase() === 'p') setTool('pin');
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'Space') { spaceDown = false; canvas.style.cursor = currentTool === 'select' ? 'default' : 'crosshair'; }
+  });
+  window.addEventListener('resize', resizeCanvas);
+
+  // Init
+  loadInitial();
+  buildStaticMenus();
+  syncTopAndGlobalUI();
+  updateInspector();
+  resizeCanvas();
+})();
+</script>
+</body>
+</html>
