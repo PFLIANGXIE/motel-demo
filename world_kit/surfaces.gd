@@ -90,10 +90,14 @@ static func create() -> Dictionary:
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		if LAMPS.has(key):
 			var lamp_cfg: Array = LAMPS[key]
-			mat.emission_enabled = true
-			mat.emission = Color(lamp_cfg[0])
-			mat.emission_texture = mat.albedo_texture
-			mat.emission_energy_multiplier = float(lamp_cfg[1])
+			if key == "crimson_portal":
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat.albedo_color = Color("e01610")
+			else:
+				mat.emission_enabled = true
+				mat.emission = Color(lamp_cfg[0])
+				mat.emission_texture = mat.albedo_texture
+				mat.emission_energy_multiplier = float(lamp_cfg[1])
 		result[key] = mat
 
 	var wet := ShaderMaterial.new()
