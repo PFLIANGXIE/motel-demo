@@ -462,13 +462,18 @@ func _wall_side(axis: String, at: float, a: float, b: float, y0: float, h: float
 		_opening_casing(axis, at, o, y0, s, n0, st)
 
 func _cove(axis: String, at: float, u0: float, u1: float, yc: float, n: float, s: float, mat: String) -> void:
-	if u1 - u0 < 0.02:
+	var span := u1 - u0
+	if span < 0.02:
 		return
-	var node := box(_wp(axis, at, (u0 + u1) * 0.5, yc, n), _wsz(axis, u1 - u0, 0.15, 0.022), mat)
-	if axis == "x":
-		node.rotation.z = -s * PI * 0.25
-	else:
-		node.rotation.x = s * PI * 0.25
+	var segs := maxi(1, ceili(span / 4.4))
+	var step := span / float(segs)
+	for i in segs:
+		var sa := u0 + step * float(i)
+		var node := box(_wp(axis, at, sa + step * 0.5, yc, n), _wsz(axis, step, 0.15, 0.022), mat)
+		if axis == "x":
+			node.rotation.z = -s * PI * 0.25
+		else:
+			node.rotation.x = s * PI * 0.25
 
 func _wainscot_panels(axis: String, at: float, r0: float, r1: float, y0: float, wh: float, n: float, mat: String) -> void:
 	var length := r1 - r0

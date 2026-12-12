@@ -42,9 +42,9 @@ func _gallery() -> void:
 	w.angled_wall(Vector2(-7.15, -16.1), Vector2(-6.3, -15.15), 0, 2.95, st)
 	PropsKit.memorial(w, Vector3(-8, 1.85, -16.03))
 	for z: float in [0.5, -5.75, -10.65, -14.85]:
-		PropsKit.wall_globe_sconce(w, Vector3(-9.68, 2.18, z), Vector3.RIGHT, Color("ffddad"), 1.60, 4.1)
+		PropsKit.wall_globe_sconce(w, Vector3(-9.68, 2.18, z), Vector3.RIGHT, Color("ffddad"), 1.60, 4.9)
 	for z: float in [0.81, -2.63, -7.5, -12.75]:
-		PropsKit.wall_globe_sconce(w, Vector3(-6.32, 2.18, z), Vector3.LEFT, Color("cfebc0"), 1.48, 4.1)
+		PropsKit.wall_globe_sconce(w, Vector3(-6.32, 2.18, z), Vector3.LEFT, Color("cfebc0"), 1.48, 4.9)
 	PropsKit.plate(w, Vector3(-6.365, 2.09, -6.77), -PI/2, "洗消  /  出口", 1.45)
 	PropsKit.plate(w, Vector3(-6.365, 2.72, -0.48), -PI/2, "清洁")
 	for i in 3:

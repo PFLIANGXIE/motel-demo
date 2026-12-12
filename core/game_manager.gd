@@ -559,11 +559,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam:
-		if levels.current_level.has_method("update_active_lights"):
-			var light_focus := cam.global_position + (-cam.global_basis.z * 7.0 if mode in ["title", "confirm"] else Vector3.ZERO)
-			levels.current_level.update_active_lights(light_focus)
 		if levels.current_level.has_method("update_atmosphere"):
 			levels.current_level.update_atmosphere(cam.global_position, delta)
+		if levels.current_level.has_method("update_active_lights"):
+			levels.current_level.update_active_lights(cam.global_position, delta)
 	if mode != "play":
 		return
 	_update_torch(delta)

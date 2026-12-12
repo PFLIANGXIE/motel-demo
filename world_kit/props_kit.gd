@@ -4,7 +4,7 @@ class_name PropsKit
 
 # ---------------------------------------------------------------- lighting fixtures
 
-static func wall_globe_sconce(w: BaseLevel, pos: Vector3, normal_dir: Vector3, color := Color("fff0d4"), energy := 1.45, reach := 4.4) -> OmniLight3D:
+static func wall_globe_sconce(w: BaseLevel, pos: Vector3, normal_dir: Vector3, color := Color("fff0d4"), energy := 1.45, reach := 5.0) -> OmniLight3D:
 	var n := normal_dir.normalized()
 	var root := Node3D.new()
 	root.position = pos
@@ -51,7 +51,7 @@ static func desk_lamp(w: BaseLevel, pos: Vector3, light_col := Color("ffc87a"), 
 	w.cone(pos + Vector3(0.03, 0.39, 0), 0.165, 0.072, 0.13, "enamel_green", null, 16)
 	w.torus(pos + Vector3(0.03, 0.325, 0), 0.155, 0.17, "gilded")
 	w.oval(pos + Vector3(0.03, 0.33, 0), Vector3(0.075, 0.085, 0.075), "warm", null, 10)
-	return w.light(pos + Vector3(0.04, 0.29, 0), light_col, energy, 3.6)
+	return w.light(pos + Vector3(0.04, 0.29, 0), light_col, energy, 4.0)
 
 # ---------------------------------------------------------------- reception & room furniture
 

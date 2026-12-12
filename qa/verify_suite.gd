@@ -26,9 +26,9 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _frames(4)
 	_check(g.mode == "play" and g.levels.current_level_id == "01_motel", "new game spawns in indoor reception")
 	var motel_meshes: int = g.levels.current_level.find_children("*", "MeshInstance3D", true, false).size()
-	_check(motel_meshes < 1600, "static chunk batching keeps 01_motel meshes compact (%d < 1600)" % motel_meshes)
+	_check(motel_meshes < 2200, "static chunk batching keeps 01_motel meshes compact (%d < 2200)" % motel_meshes)
 	var lc: Dictionary = g.levels.current_level.active_light_counts()
-	_check(int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget within GLES3 limits")
+	_check(int(lc.get("omnis", 0)) >= 14 and int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget keeps distant lights lit (%d omnis) within GLES3 limits" % int(lc.get("omnis", 0)))
 	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible and not g.hud.play_hud.prompt_box.visible, "starts in clean Player Mode with minimal HUD")
 	_key(KEY_F9)
 	await _frames(2)
@@ -634,7 +634,7 @@ func _scene(dir: String, id: String, at: Vector3, target: Vector3) -> void:
 	var d := (target-at-Vector3.UP*1.55).normalized()
 	g.player.place(at, atan2(-d.x, -d.z), asin(d.y))
 	if g.levels.current_level.has_method("update_active_lights"):
-		g.levels.current_level.update_active_lights(at + Vector3.UP * 1.55, true)
+		g.levels.current_level.update_active_lights(at + Vector3.UP * 1.55, 0.0, true)
 	g.levels.current_level.update_atmosphere(at+Vector3.UP*1.55, 2.0)
 	g.hud.toast_time = 0.0
 	await _frames(5)

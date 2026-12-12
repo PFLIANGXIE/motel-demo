@@ -12,11 +12,18 @@ var spawns: Dictionary = {}
 var interactables: Array[Node] = []
 var _level_omnis: Array[OmniLight3D] = []
 var _level_spots: Array[SpotLight3D] = []
+var _omni_mesh_links: Array = [] # Array[PackedInt32Array]: mesh indices overlapping each omni light
+var _omni_base_energy: PackedFloat32Array = PackedFloat32Array()
+var _omni_fade: PackedFloat32Array = PackedFloat32Array()
+var _omni_target: PackedByteArray = PackedByteArray()
+var _omni_last_written: PackedFloat32Array = PackedFloat32Array()
+var _tracked_mesh_count := 0
 var _last_light_pos := Vector3(9999.0, 9999.0, 9999.0)
 var static_batch_stats: Dictionary = {}
 
-const MAX_ACTIVE_OMNIS := 8
-const MAX_ACTIVE_SPOTS := 6
+const MAX_ACTIVE_OMNIS := 22
+const MAX_OMNIS_PER_MESH := 7
+const MAX_ACTIVE_SPOTS := 7
 
 func build(owner_game) -> void:
 	game = owner_game
@@ -25,7 +32,7 @@ func build(owner_game) -> void:
 	optimize_static_geometry()
 	_collect_level_lights()
 	var def_spawn := get_spawn("default")
-	update_active_lights(Vector3(def_spawn.get("pos", Vector3.ZERO)) + Vector3.UP * 1.5, true)
+	update_active_lights(Vector3(def_spawn.get("pos", Vector3.ZERO)) + Vector3.UP * 1.5, 0.0, true)
 
 func prepare() -> void:
 	architecture.name = "Structure"
@@ -495,6 +502,17 @@ func _gable_ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float,
 
 # ---------------------------------------------------------------- exterior
 
+func _seg_box(center: Vector3, size: Vector3, along_z: bool, mat: String, rot := Vector3.ZERO) -> void:
+	var span := size.z if along_z else size.x
+	var segs := maxi(1, ceili(span / 4.5))
+	var step := span / float(segs)
+	for i in segs:
+		var off := -span * 0.5 + (float(i) + 0.5) * step
+		var p := center + (Vector3(0.0, 0.0, off) if along_z else Vector3(off, 0.0, 0.0))
+		var sz := Vector3(size.x, size.y, step) if along_z else Vector3(step, size.y, size.z)
+		var n := box(p, sz, mat)
+		n.rotation = rot
+
 ## Pitched roof with overhang, fascia, gutters, ridge cap and filled gable ends.
 func gable_roof(x1: float, x2: float, z1: float, z2: float, y_eave: float, rise: float, ridge_axis: String, mat: String, ov := 0.45, gable_mat := "", trim := "trim", ground := 0.0, ribs := false, downspouts := true) -> void:
 	var along_z := ridge_axis == "z"
@@ -510,11 +528,9 @@ func gable_roof(x1: float, x2: float, z1: float, z2: float, y_eave: float, rise:
 		var eave := Vector2(sgn * (hs + ov), y_eave - ov * tilt)
 		var ridge := Vector2(0.0, y_eave + rise)
 		var mid := (eave + ridge) * 0.5 + Vector2(-sgn * sin(ang), cos(ang)) * 0.07
-		var node: MeshInstance3D
 		if along_z:
-			node = box(Vector3(cx + mid.x, mid.y, cz), Vector3(slope_len + 0.06, 0.14, length + ov * 2.0), mat)
-			node.rotation.z = -sgn * ang
-			box(Vector3(cx + eave.x + sgn * 0.02, eave.y - 0.08, cz), Vector3(0.05, 0.24, length + ov * 2.0), trim)
+			_seg_box(Vector3(cx + mid.x, mid.y, cz), Vector3(slope_len + 0.06, 0.14, length + ov * 2.0), true, mat, Vector3(0.0, 0.0, -sgn * ang))
+			_seg_box(Vector3(cx + eave.x + sgn * 0.02, eave.y - 0.08, cz), Vector3(0.05, 0.24, length + ov * 2.0), true, trim)
 			if downspouts:
 				tube(Vector3(cx + eave.x + sgn * 0.08, eave.y - 0.06, cz - length * 0.5 - ov), Vector3(cx + eave.x + sgn * 0.08, eave.y - 0.06, cz + length * 0.5 + ov), 0.06, 0.06, "steel", null, 8)
 				for zz in [z1 - 0.05, z2 + 0.05]:
@@ -526,9 +542,8 @@ func gable_roof(x1: float, x2: float, z1: float, z2: float, y_eave: float, rise:
 					var rn := box(Vector3(cx + mid.x, mid.y + 0.08 * cos(ang), zr), Vector3(slope_len, 0.03, 0.035), mat)
 					rn.rotation.z = -sgn * ang
 		else:
-			node = box(Vector3(cx, mid.y, cz + mid.x), Vector3(length + ov * 2.0, 0.14, slope_len + 0.06), mat)
-			node.rotation.x = sgn * ang
-			box(Vector3(cx, eave.y - 0.08, cz + eave.x + sgn * 0.02), Vector3(length + ov * 2.0, 0.24, 0.05), trim)
+			_seg_box(Vector3(cx, mid.y, cz + mid.x), Vector3(length + ov * 2.0, 0.14, slope_len + 0.06), false, mat, Vector3(sgn * ang, 0.0, 0.0))
+			_seg_box(Vector3(cx, eave.y - 0.08, cz + eave.x + sgn * 0.02), Vector3(length + ov * 2.0, 0.24, 0.05), false, trim)
 			if downspouts:
 				tube(Vector3(cx - length * 0.5 - ov, eave.y - 0.06, cz + eave.x + sgn * 0.08), Vector3(cx + length * 0.5 + ov, eave.y - 0.06, cz + eave.x + sgn * 0.08), 0.06, 0.06, "steel", null, 8)
 				for xx in [x1 - 0.05, x2 + 0.05]:
@@ -541,9 +556,9 @@ func gable_roof(x1: float, x2: float, z1: float, z2: float, y_eave: float, rise:
 					rn2.rotation.x = sgn * ang
 	# ridge cap
 	if along_z:
-		box(Vector3(cx, y_eave + rise + 0.12, cz), Vector3(0.3, 0.09, length + ov * 2.0), "coal")
+		_seg_box(Vector3(cx, y_eave + rise + 0.12, cz), Vector3(0.3, 0.09, length + ov * 2.0), true, "coal")
 	else:
-		box(Vector3(cx, y_eave + rise + 0.12, cz), Vector3(length + ov * 2.0, 0.09, 0.3), "coal")
+		_seg_box(Vector3(cx, y_eave + rise + 0.12, cz), Vector3(length + ov * 2.0, 0.09, 0.3), false, "coal")
 	# gable ends & barge boards
 	for e: float in [-1.0, 1.0]:
 		var end_pos: float = (cz + e * length * 0.5) if along_z else (cx + e * length * 0.5)
@@ -577,31 +592,39 @@ func shed_roof(x1: float, x2: float, z1: float, z2: float, y_low: float, y_high:
 	var dir := 1.0 if high_side in ["w", "n"] else -1.0
 	var node: MeshInstance3D
 	if along_z:
-		node = box(Vector3(cx, ym, cz), Vector3(slope_len, 0.12, length + 2.0 * ov), mat)
-		node.rotation.z = -ang if high_side == "w" else ang
+		var rot_z := -ang if high_side == "w" else ang
+		_seg_box(Vector3(cx, ym, cz), Vector3(slope_len, 0.12, length + 2.0 * ov), true, mat, Vector3(0.0, 0.0, rot_z))
 		var low_x := x2 + ov if high_side == "w" else x1 - ov
 		var y_l := y_low - ov * tan(ang)
-		box(Vector3(low_x, y_l - 0.1, cz), Vector3(0.05, 0.24, length + 2.0 * ov), trim)
-		tube(Vector3(low_x + (0.07 if high_side == "w" else -0.07), y_l - 0.08, cz - length * 0.5 - ov), Vector3(low_x + (0.07 if high_side == "w" else -0.07), y_l - 0.08, cz + length * 0.5 + ov), 0.06, 0.06, "steel", null, 8)
+		_seg_box(Vector3(low_x, y_l - 0.1, cz), Vector3(0.05, 0.24, length + 2.0 * ov), true, trim)
+		var gsegs := maxi(1, ceili((length + 2.0 * ov) / 4.5))
+		var gstep := (length + 2.0 * ov) / float(gsegs)
+		for gi in gsegs:
+			var gz0 := cz - length * 0.5 - ov + float(gi) * gstep
+			tube(Vector3(low_x + (0.07 if high_side == "w" else -0.07), y_l - 0.08, gz0), Vector3(low_x + (0.07 if high_side == "w" else -0.07), y_l - 0.08, gz0 + gstep), 0.06, 0.06, "steel", null, 8)
 		if ribs:
 			var nr := int((length + 2.0 * ov) / 0.3)
 			for i in range(nr + 1):
 				var rz := cz - length * 0.5 - ov + (length + 2.0 * ov) * float(i) / nr
 				var rb := box(Vector3(cx, ym + 0.07, rz), Vector3(slope_len, 0.03, 0.035), mat)
-				rb.rotation.z = node.rotation.z
+				rb.rotation.z = rot_z
 	else:
-		node = box(Vector3(cx, ym, cz), Vector3(length + 2.0 * ov, 0.12, slope_len), mat)
-		node.rotation.x = ang if high_side == "n" else -ang
+		var rot_x := ang if high_side == "n" else -ang
+		_seg_box(Vector3(cx, ym, cz), Vector3(length + 2.0 * ov, 0.12, slope_len), false, mat, Vector3(rot_x, 0.0, 0.0))
 		var low_z := z2 + ov if high_side == "n" else z1 - ov
 		var y_l2 := y_low - ov * tan(ang)
-		box(Vector3(cx, y_l2 - 0.1, low_z), Vector3(length + 2.0 * ov, 0.24, 0.05), trim)
-		tube(Vector3(cx - length * 0.5 - ov, y_l2 - 0.08, low_z + (0.07 if high_side == "n" else -0.07)), Vector3(cx + length * 0.5 + ov, y_l2 - 0.08, low_z + (0.07 if high_side == "n" else -0.07)), 0.06, 0.06, "steel", null, 8)
+		_seg_box(Vector3(cx, y_l2 - 0.1, low_z), Vector3(length + 2.0 * ov, 0.24, 0.05), false, trim)
+		var gsegs2 := maxi(1, ceili((length + 2.0 * ov) / 4.5))
+		var gstep2 := (length + 2.0 * ov) / float(gsegs2)
+		for gi2 in gsegs2:
+			var gx0 := cx - length * 0.5 - ov + float(gi2) * gstep2
+			tube(Vector3(gx0, y_l2 - 0.08, low_z + (0.07 if high_side == "n" else -0.07)), Vector3(gx0 + gstep2, y_l2 - 0.08, low_z + (0.07 if high_side == "n" else -0.07)), 0.06, 0.06, "steel", null, 8)
 		if ribs:
 			var nr2 := int((length + 2.0 * ov) / 0.3)
 			for i in range(nr2 + 1):
 				var rx := cx - length * 0.5 - ov + (length + 2.0 * ov) * float(i) / nr2
 				var rb2 := box(Vector3(rx, ym + 0.07, cz), Vector3(0.035, 0.03, slope_len), mat)
-				rb2.rotation.x = node.rotation.x
+				rb2.rotation.x = rot_x
 
 ## Horizontal band on an exterior face (plinths, string courses, cornices).
 func facade_band(axis: String, at: float, a: float, b: float, y_lo: float, y_hi: float, side: float, proud: float, mat: String) -> void:
@@ -898,12 +921,10 @@ func optimize_static_geometry() -> void:
 		var center := aabb.get_center()
 		var mat := m.material_override as StandardMaterial3D
 		var mat_id := mat.get_instance_id()
-		var macro := aabb.size.length() > 11.0
-		var key: String
-		if macro:
-			key = "M:%d:%d:%d:%d:%d" % [floori(center.x / 18.0), floori((center.y + 0.2) / 18.0), floori(center.z / 18.0), mat_id, int(m.cast_shadow)]
-		else:
-			key = "S:%d:%d:%d:%d:%d" % [floori(center.x / 9.0), floori((center.y + 0.2) / 3.8), floori(center.z / 9.0), mat_id, int(m.cast_shadow)]
+		# Keep huge standalone roofs/skyline slabs (>10m) unmerged so they never create a mega-AABB overlapping dozens of rooms.
+		if aabb.size.length() > 10.5:
+			continue
+		var key := "S:%d:%d:%d:%d:%d" % [floori(center.x / 5.2), floori((center.y + 0.2) / 3.8), floori(center.z / 5.2), mat_id, int(m.cast_shadow)]
 		if not buckets.has(key):
 			buckets[key] = []
 			mats[key] = mat
@@ -955,7 +976,36 @@ func optimize_static_geometry() -> void:
 func _collect_level_lights() -> void:
 	_level_omnis.clear()
 	_level_spots.clear()
+	_omni_mesh_links.clear()
 	_scan_lights(self)
+	# Precompute mesh-light overlap links once so runtime budgeting guarantees <= 7 steady
+	# OmniLights on EVERY mesh while keeping up to 22 distant corridor/courtyard lights lit!
+	var all_meshes := find_children("*", "MeshInstance3D", true, false)
+	var mesh_aabbs: Array[AABB] = []
+	for node in all_meshes:
+		var m := node as MeshInstance3D
+		if m != null and m.mesh != null:
+			mesh_aabbs.append(_rel_xform(m) * m.get_aabb())
+	_tracked_mesh_count = mesh_aabbs.size()
+
+	var n := _level_omnis.size()
+	_omni_base_energy.resize(n)
+	_omni_fade.resize(n)
+	_omni_target.resize(n)
+	_omni_last_written.resize(n)
+	for i in n:
+		var l: OmniLight3D = _level_omnis[i]
+		var lp := _rel_xform(l).origin
+		var r := l.omni_range
+		var links := PackedInt32Array()
+		for mi in _tracked_mesh_count:
+			if mesh_aabbs[mi].grow(r).has_point(lp):
+				links.append(mi)
+		_omni_mesh_links.append(links)
+		_omni_base_energy[i] = l.light_energy
+		_omni_fade[i] = 1.0
+		_omni_target[i] = 1
+		_omni_last_written[i] = l.light_energy
 
 func _scan_lights(node: Node) -> void:
 	for child in node.get_children():
@@ -966,58 +1016,108 @@ func _scan_lights(node: Node) -> void:
 		if child.get_child_count() > 0:
 			_scan_lights(child)
 
-## Position-only proximity budget for Godot GL Compatibility's 8-per-object / 32-viewport light caps.
-## Strictly independent of camera yaw/pitch so turning the camera never pops a desk lamp on or off!
-func update_active_lights(cam_pos: Vector3, force := false) -> void:
-	if not force and cam_pos.distance_squared_to(_last_light_pos) < 0.04:
-		return
-	_last_light_pos = cam_pos
-	if not _level_omnis.is_empty():
-		var scored: Array = []
-		for l in _level_omnis:
-			if not is_instance_valid(l):
-				continue
-			var lp := l.global_position
-			var d := cam_pos.distance_to(lp)
-			var dy := absf(lp.y - cam_pos.y)
-			var r := l.omni_range
-			var same_floor := dy <= 2.65
-			var stick := -0.55 if l.visible else 0.0
-			var in_room := -28.0 if (same_floor and d <= r + 1.4) else (-12.0 if d <= r * 0.75 else 0.0)
-			var floor_pen := 0.0 if same_floor else (dy * 3.8)
-			var score := d - r * 0.95 + in_room + floor_pen + stick
-			scored.append([score, d, r, l])
-		scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-		for i in scored.size():
-			var item: Array = scored[i]
-			var d: float = item[1]
-			var r: float = item[2]
-			var l: OmniLight3D = item[3]
-			var keep := i < MAX_ACTIVE_OMNIS and (d <= r + 15.0 or (l.visible and d <= r + 16.2))
-			if l.visible != keep:
-				l.visible = keep
-	if not _level_spots.is_empty():
-		var sscored: Array = []
-		for s in _level_spots:
-			if not is_instance_valid(s):
-				continue
-			var sp := s.global_position
-			var d := cam_pos.distance_to(sp)
-			var dy := absf(sp.y - cam_pos.y)
-			var r := s.spot_range
-			var stick := -0.55 if s.visible else 0.0
-			var floor_pen := 0.0 if dy <= 3.6 else (dy * 3.2)
-			sscored.append([d - r * 0.9 + floor_pen + stick, d, r, dy, s])
-		sscored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-		for i in sscored.size():
-			var item: Array = sscored[i]
-			var d: float = item[1]
-			var r: float = item[2]
-			var dy: float = item[3]
-			var s: SpotLight3D = item[4]
-			var keep := i < MAX_ACTIVE_SPOTS and (d <= r + 12.0 or (s.visible and d <= r + 13.5)) and (dy <= 4.5 or d <= r + 4.0)
-			if s.visible != keep:
-				s.visible = keep
+## Position-only proximity + exact per-mesh overlap budget for Godot GL Compatibility:
+## - Keeps up to 22 OmniLights active so distant corridors, courtyard landmarks & rooms stay brightly lit!
+## - Guarantees <= 7 steady OmniLights (<= 8 during brief smooth fades) overlap any single mesh so desk lamps NEVER pop!
+## - Smoothly fades distant light energy instead of abrupt on/off snapping.
+func update_active_lights(cam_pos: Vector3, delta := 0.0, force := false) -> void:
+	var recompute := force or cam_pos.distance_squared_to(_last_light_pos) >= 0.06
+	if recompute:
+		_last_light_pos = cam_pos
+		var n := _level_omnis.size()
+		if n > 0:
+			var scored: Array = []
+			for i in n:
+				var l: OmniLight3D = _level_omnis[i]
+				if not is_instance_valid(l):
+					continue
+				var lp := l.global_position
+				var d := cam_pos.distance_to(lp)
+				var dy := absf(lp.y - cam_pos.y)
+				var r := l.omni_range
+				var same_floor := dy <= 2.65
+				var stick := -0.65 if _omni_target[i] == 1 else 0.0
+				var in_room := -32.0 if (same_floor and d <= r + 1.6) else (-14.0 if d <= r * 0.8 else 0.0)
+				var floor_pen := 0.0 if same_floor else (dy * 4.2)
+				# Large courtyard / corridor landmarks get distance priority so far vistas stay richly lit.
+				var landmark_bonus := -r * 1.35
+				var score := d + landmark_bonus + in_room + floor_pen + stick
+				scored.append([score, d, r, i])
+			scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+
+			var mesh_counts := PackedByteArray()
+			mesh_counts.resize(_tracked_mesh_count)
+			mesh_counts.fill(0)
+			for i in n:
+				_omni_target[i] = 0
+
+			var chosen := 0
+			for entry in scored:
+				if chosen >= MAX_ACTIVE_OMNIS:
+					break
+				var d: float = entry[1]
+				var r: float = entry[2]
+				var idx: int = entry[3]
+				if d > r + 26.0 and not (_omni_target[idx] == 1 and d <= r + 28.0):
+					continue
+				var links: PackedInt32Array = _omni_mesh_links[idx]
+				var fits := true
+				for mi in links:
+					if mesh_counts[mi] >= MAX_OMNIS_PER_MESH:
+						fits = false
+						break
+				if not fits:
+					continue
+				_omni_target[idx] = 1
+				chosen += 1
+				for mi in links:
+					mesh_counts[mi] += 1
+
+		if not _level_spots.is_empty():
+			var sscored: Array = []
+			for s in _level_spots:
+				if not is_instance_valid(s):
+					continue
+				var sp := s.global_position
+				var d := cam_pos.distance_to(sp)
+				var dy := absf(sp.y - cam_pos.y)
+				var r := s.spot_range
+				var stick := -0.65 if s.visible else 0.0
+				var floor_pen := 0.0 if dy <= 3.8 else (dy * 3.0)
+				sscored.append([d - r * 1.1 + floor_pen + stick, d, r, s])
+			sscored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+			for i in sscored.size():
+				var item: Array = sscored[i]
+				var d: float = item[1]
+				var r: float = item[2]
+				var s: SpotLight3D = item[3]
+				var keep := i < MAX_ACTIVE_SPOTS and (d <= r + 24.0 or (s.visible and d <= r + 26.0))
+				if s.visible != keep:
+					s.visible = keep
+
+	# Step smooth energy crossfade on OmniLights (while honoring animated energies like neon / laundry!)
+	var n_omni := _level_omnis.size()
+	for i in n_omni:
+		var l: OmniLight3D = _level_omnis[i]
+		if not is_instance_valid(l):
+			continue
+		if absf(l.light_energy - _omni_last_written[i]) > 0.002:
+			_omni_base_energy[i] = l.light_energy
+		var tgt := 1.0 if _omni_target[i] == 1 else 0.0
+		var cur := _omni_fade[i]
+		if force or delta <= 0.0:
+			cur = tgt
+		elif not is_equal_approx(cur, tgt):
+			var rate := 4.0 if tgt > cur else 6.5
+			cur = move_toward(cur, tgt, minf(1.0, delta * rate))
+		_omni_fade[i] = cur
+		var vis := cur > 0.01
+		if l.visible != vis:
+			l.visible = vis
+		var out_e := _omni_base_energy[i] * cur
+		if vis and absf(l.light_energy - out_e) > 0.001:
+			l.light_energy = out_e
+		_omni_last_written[i] = l.light_energy
 
 func active_light_counts() -> Dictionary:
 	var omnis := 0
