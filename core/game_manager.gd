@@ -104,6 +104,7 @@ func _parse_cmdline_args() -> void:
 			else:
 				frames_dir = args[i + 1]
 	if verify_dir != "" or frames_dir != "":
+		AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), true)
 		var slot := verify_dir if verify_dir != "" else frames_dir
 		DirAccess.make_dir_recursive_absolute(slot)
 		save_file = slot.path_join("qa-save.json")
