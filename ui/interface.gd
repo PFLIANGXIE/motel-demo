@@ -213,7 +213,7 @@ func _build_pause() -> void:
 		var keys_panel := PanelContainer.new()
 		keys_panel.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(8, 6)))
 		c.add_child(keys_panel)
-		PixelTheme.para(keys_panel, "WASD 移动 · Shift 快走 · E 交互 · F 手电\n1-5 快捷栏 · 左键 挥击 · I 携行箱 · J 档案 · F9 切模式", 12, PixelTheme.SOFT)
+		PixelTheme.para(keys_panel, "WASD 移动 · Shift 快走 · Space 跳跃 · Ctrl/C 下蹲\nE 交互 · F 手电 · 1-5 快捷栏 · 左键 挥击 · I 背包 · J 档案 · F9 切模式", 12, PixelTheme.SOFT)
 
 	_menu_btn(c, "继续探索 [Esc]", func(): game.set_mode("play"), true)
 	var mode_caption := "当前模式：开发者（完整提示）[F9]" if game.is_dev_mode() else "当前模式：游玩者（极简沉浸）[F9]"

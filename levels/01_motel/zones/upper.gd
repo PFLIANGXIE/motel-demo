@@ -13,9 +13,9 @@ func build() -> void:
 func _veranda() -> void:
 	w.floor_slab(11.55, 14, -11, 9, FLOOR, "mahogany")
 	w.shed_roof(11.45, 13.93, -11.12, 9.12, 6.67, 7.03, "e", "corrugated", 0.12, "mahogany", true)
-	w.balustrade(Vector3(11.67, FLOOR, -8.96), Vector3(11.67, FLOOR, 6.96))
+	w.balustrade(Vector3(11.67, FLOOR, -8.96), Vector3(11.67, FLOOR, 6.96), false, true)
 	for z: float in [-10.92, 8.92]:
-		w.balustrade(Vector3(11.65, FLOOR, z), Vector3(13.92, FLOOR, z))
+		w.balustrade(Vector3(11.65, FLOOR, z), Vector3(13.92, FLOOR, z), false, true)
 	for z: float in [-10.9, -8.96, -6, -3.5, -1, 1.5, 4, 6.96, 8.9]:
 		w.tube(Vector3(11.68, 0, z), Vector3(11.68, 6.72, z), 0.086, 0.072, "mahogany")
 		w.rod(Vector3(11.68, 5.98, z), Vector3(12.36, 6.77, z), 0.09, "mahogany")
@@ -63,10 +63,10 @@ func _baggage() -> void:
 	w.floor_slab(14, 15.64, -2.61, -1, 6.35, "timber")
 	for x: float in [16.3, 18.2, 20.1]:
 		w.rod(Vector3(x, 6.04, -3.72), Vector3(x, 6.04, -1.08), 0.15, "mahogany")
-	w.balustrade(Vector3(14.12, 6.35, -2.55), Vector3(15.69, 6.35, -2.55))
-	w.balustrade(Vector3(15.69, 6.35, -2.55), Vector3(15.69, 6.35, -3.69))
-	w.balustrade(Vector3(15.69, 6.35, -3.69), Vector3(19.31, 6.35, -3.69))
-	w.balustrade(Vector3(19.31, 6.35, -3.69), Vector3(19.31, 6.35, -4.11))
+	w.balustrade(Vector3(14.12, 6.35, -2.55), Vector3(15.69, 6.35, -2.55), false, true)
+	w.balustrade(Vector3(15.69, 6.35, -2.55), Vector3(15.69, 6.35, -3.69), false, true)
+	w.balustrade(Vector3(15.69, 6.35, -3.69), Vector3(19.31, 6.35, -3.69), false, true)
+	w.balustrade(Vector3(19.31, 6.35, -3.69), Vector3(19.31, 6.35, -4.11), false, true)
 	for i in 5:
 		for j in (2+i%3):
 			PropsKit.suitcase(w, Vector3(15.73+i*1.03, FLOOR+0.326*j, -1.65), PI+0.08*sin(i+j), "motel_wood" if j%2 else "leather_dark")

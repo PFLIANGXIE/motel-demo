@@ -3,11 +3,19 @@ extends CharacterBody3D
 const ATTACK_DURATION := 0.62
 const STRIKE_TRIGGER_T := 0.23
 const EQUIP_DURATION := 0.28
+const STAND_HEIGHT := 1.72
+const CROUCH_HEIGHT := 1.04
+const STAND_EYE := 1.55
+const CROUCH_EYE := 0.92
+const JUMP_VELOCITY := 4.65
+const GRAVITY := 15.5
 
 var game
 var head := Node3D.new()
 var camera := Camera3D.new()
 var torch := SpotLight3D.new()
+var collider := CollisionShape3D.new()
+var capsule := CapsuleShape3D.new()
 var view_layer := CanvasLayer.new()
 var view := SubViewport.new()
 var hand := Node3D.new()
@@ -35,6 +43,15 @@ var carried: Node3D
 var carried_id := ""
 var carry_weight := 0.0
 var lower_bar := 0.0
+var crouching := false
+var crouch_toggled := false
+var crouch_blend := 0.0
+var coyote_time := 0.0
+var jump_buffer := 0.0
+var jump_grace := 0.0
+var was_on_floor := true
+var peak_fall_speed := 0.0
+var land_dip := 0.0
 
 func setup(owner_game) -> void:
 	game = owner_game
@@ -45,20 +62,18 @@ func setup(owner_game) -> void:
 	floor_constant_speed = true
 	safe_margin = 0.012
 
-	var collider := CollisionShape3D.new()
-	var capsule := CapsuleShape3D.new()
 	capsule.radius = 0.29
-	capsule.height = 1.72
+	capsule.height = STAND_HEIGHT
 	collider.shape = capsule
-	collider.position.y = 0.865
+	collider.position.y = STAND_HEIGHT * 0.5 + 0.005
 	add_child(collider)
 
 	add_child(head)
-	head.position.y = 1.55
+	head.position.y = STAND_EYE
 	head.add_child(camera)
 	camera.fov = 74.0
 	camera.near = 0.05
-	camera.far = 95.0
+	camera.far = 180.0
 
 	camera.add_child(torch)
 	torch.position = Vector3(0.11, -0.09, 0.02)
@@ -313,6 +328,19 @@ func place(at: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 	sweep_pending = false
 	cam_kick = Vector2.ZERO
 	camera.rotation = Vector3.ZERO
+	crouching = false
+	crouch_toggled = false
+	crouch_blend = 0.0
+	coyote_time = 0.0
+	jump_buffer = 0.0
+	jump_grace = 0.0
+	was_on_floor = true
+	peak_fall_speed = 0.0
+	land_dip = 0.0
+	capsule.height = STAND_HEIGHT
+	collider.position.y = STAND_HEIGHT * 0.5 + 0.005
+	head.position.y = STAND_EYE
+	floor_snap_length = 0.42
 	reset_physics_interpolation()
 
 func equip(id: String, audible := true) -> void:
@@ -376,28 +404,112 @@ func action() -> void:
 	sweep_pending = true
 	game.audio.sound("swing", -9.0, randf_range(0.92, 1.06))
 
+func can_stand_up() -> bool:
+	if not crouching:
+		return true
+	var delta_h := STAND_HEIGHT - CROUCH_HEIGHT
+	var start_xf := global_transform.translated(Vector3.UP * 0.02)
+	return not test_move(start_xf, Vector3.UP * maxf(0.05, delta_h - 0.015))
+
+func _apply_crouch_state(want_crouch: bool) -> void:
+	if want_crouch:
+		if not crouching:
+			crouching = true
+			capsule.height = CROUCH_HEIGHT
+			collider.position.y = CROUCH_HEIGHT * 0.5 + 0.005
+	elif crouching and can_stand_up():
+		crouching = false
+		capsule.height = STAND_HEIGHT
+		collider.position.y = STAND_HEIGHT * 0.5 + 0.005
+
 func _physics_process(delta: float) -> void:
 	if game == null or game.mode != "play":
 		return
+	if Input.is_action_just_pressed("crouch_toggle"):
+		crouch_toggled = not crouch_toggled
+	if Input.is_action_just_pressed("jump"):
+		jump_buffer = 0.11
+	else:
+		jump_buffer = maxf(0.0, jump_buffer - delta)
+
+	var hold_crouch := Input.is_action_pressed("crouch")
+	if Input.is_action_pressed("hurry") and crouch_toggled and not hold_crouch and can_stand_up():
+		crouch_toggled = false
+	var want_crouch := hold_crouch or crouch_toggled
+	# Pressing jump while toggled-crouched smoothly stands up if headroom is clear
+	if jump_buffer > 0.0 and want_crouch and not hold_crouch and can_stand_up():
+		crouch_toggled = false
+		want_crouch = false
+	_apply_crouch_state(want_crouch)
+
+	var on_ground := is_on_floor()
+	if on_ground:
+		coyote_time = 0.11
+	else:
+		coyote_time = maxf(0.0, coyote_time - delta)
+	jump_grace = maxf(0.0, jump_grace - delta)
+
 	var motion := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
 	var desired: Vector3 = transform.basis * Vector3(motion.x, 0.0, motion.y)
-	var speed := 4.55 if Input.is_action_pressed("hurry") else 3.10
-	velocity.x = move_toward(velocity.x, desired.x * speed, delta * 24.0)
-	velocity.z = move_toward(velocity.z, desired.z * speed, delta * 24.0)
-	velocity.y = -0.7 if is_on_floor() else maxf(-19.0, velocity.y - 17.0 * delta)
-	_step_over(Vector3(velocity.x, 0.0, velocity.z) * delta)
+	var speed := 1.78 if crouching else (4.55 if Input.is_action_pressed("hurry") else 3.10)
+	var accel := 24.0 if on_ground else 9.0
+	velocity.x = move_toward(velocity.x, desired.x * speed, delta * accel)
+	velocity.z = move_toward(velocity.z, desired.z * speed, delta * accel)
+
+	if jump_buffer > 0.0 and coyote_time > 0.0 and (not crouching or can_stand_up()):
+		if crouching:
+			crouch_toggled = false
+			_apply_crouch_state(false)
+		velocity.y = JUMP_VELOCITY
+		jump_buffer = 0.0
+		coyote_time = 0.0
+		jump_grace = 0.14
+		floor_snap_length = 0.0
+		if game.levels.current_level:
+			game.audio.footstep(game.levels.current_level.zone_at(global_position), false, -3.5, 1.12)
+	elif on_ground and jump_grace <= 0.0:
+		velocity.y = -0.7
+		floor_snap_length = 0.42
+	else:
+		velocity.y = maxf(-19.0, velocity.y - GRAVITY * delta)
+		if velocity.y < 0.0:
+			peak_fall_speed = maxf(peak_fall_speed, -velocity.y)
+		if jump_grace <= 0.0:
+			floor_snap_length = 0.42
+
+	if on_ground and velocity.y <= 0.1:
+		_step_over(Vector3(velocity.x, 0.0, velocity.z) * delta)
 	var before := global_position
 	move_and_slide()
+	var landed := (not was_on_floor) and is_on_floor()
+	was_on_floor = is_on_floor()
+	if landed:
+		if peak_fall_speed > 2.0:
+			land_dip = minf(0.11, peak_fall_speed * 0.015)
+			if game.levels.current_level:
+				game.audio.footstep(game.levels.current_level.zone_at(global_position), peak_fall_speed > 5.0, 1.5, 0.86)
+		peak_fall_speed = 0.0
+
 	var moved := Vector2(position.x - before.x, position.z - before.z).length()
-	walking = moved > delta * 0.45 and is_on_floor()
+	walking = moved > delta * 0.35 and is_on_floor()
 	if walking:
-		step_phase += moved * 3.2
+		step_phase += moved * (2.6 if crouching else 3.2)
 		step_meters += moved
-		if step_meters > 1.47:
+		var stride := 1.18 if crouching else 1.47
+		if step_meters > stride:
 			step_meters = 0.0
 			if game.levels.current_level:
-				game.audio.footstep(game.levels.current_level.zone_at(global_position), speed > 4.0)
-	head.position.y = lerpf(head.position.y, 1.55 + (sin(step_phase * 2.0) * 0.015 if walking else 0.0), minf(1.0, delta * 12.0))
+				game.audio.footstep(
+					game.levels.current_level.zone_at(global_position),
+					speed > 4.0,
+					-5.5 if crouching else 0.0,
+					0.92 if crouching else 1.0
+				)
+	crouch_blend = lerpf(crouch_blend, 1.0 if crouching else 0.0, minf(1.0, delta * 11.5))
+	land_dip = lerpf(land_dip, 0.0, minf(1.0, delta * 12.0))
+	var bob_amp := 0.008 if crouching else 0.015
+	var target_eye := lerpf(STAND_EYE, CROUCH_EYE, crouch_blend) - land_dip + (sin(step_phase * 2.0) * bob_amp if walking else 0.0)
+	head.position.y = lerpf(head.position.y, target_eye, minf(1.0, delta * 16.0))
 	if global_position.y < -12.0 and game.levels.current_level:
 		var sp: Dictionary = game.levels.current_level.get_spawn("default")
 		place(sp["pos"], float(sp.get("yaw", 0.0)), float(sp.get("pitch", 0.0)))
@@ -466,11 +578,13 @@ func _process(delta: float) -> void:
 	breath_phase += delta * 1.65
 	var idle_y := sin(breath_phase) * 0.004
 	var idle_x := cos(breath_phase * 0.5) * 0.003
-	var bob_x := sin(step_phase) * 0.013 if walking else 0.0
-	var bob_y := -absf(cos(step_phase)) * 0.011 if walking else 0.0
+	var bob_scale := 1.0 - 0.45 * crouch_blend
+	var bob_x := (sin(step_phase) * 0.013 if walking else 0.0) * bob_scale
+	var bob_y := (-absf(cos(step_phase)) * 0.011 if walking else 0.0) * bob_scale
+	var air_y := clampf(-velocity.y * 0.0045, -0.024, 0.022) if not is_on_floor() else 0.0
 
 	# Base natural lowered-right ready grip (leaves sightline wide open, sleek diagonal stance)
-	var pos := Vector3(0.32 + bob_x + idle_x - lean.x, -0.275 + bob_y + idle_y + lean.y, -0.50)
+	var pos := Vector3(0.32 + bob_x + idle_x - lean.x, -0.275 - 0.024 * crouch_blend - land_dip * 0.25 + air_y + bob_y + idle_y + lean.y, -0.50)
 	var rot := Vector3(-0.06, 0.12, 0.12)
 	if reach_time > 0.0:
 		var extension := sin(PI*reach_time/0.47)

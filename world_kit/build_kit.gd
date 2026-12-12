@@ -789,8 +789,8 @@ func stairs(a: Vector3, b: Vector3, width: float, material: String, railing := t
 		for signum in [-1.0, 1.0]:
 			var offset: Vector3 = side * (width * 0.5 - 0.05) * signum
 			if solid_sides:
-				var edge := offset + Vector3.UP * 0.50
-				collision(mid + edge, Vector3(slope_len, 0.91, 0.07), bas.get_euler())
+				var edge := offset + Vector3.UP * 0.84
+				collision(mid + edge, Vector3(slope_len, 1.65, 0.09), bas.get_euler())
 				# Face the solid ramp along the edges under the treads.
 				for j in count:
 					var ht := (j + 1.0) * rise / count
@@ -811,7 +811,8 @@ func stairs(a: Vector3, b: Vector3, width: float, material: String, railing := t
 				oval(ep + Vector3.UP * 1.19, Vector3(0.09, 0.1, 0.09), "brass")
 
 ## Turned rail for landings and open wells. Leave a real gap at each stair head.
-func balustrade(a: Vector3, b: Vector3, metal := false) -> void:
+## Set tall_guard=true on elevated verandas/lofts so jumping cannot vault onto roofs or behind props.
+func balustrade(a: Vector3, b: Vector3, metal := false, tall_guard := false) -> void:
 	var mat := "rust_iron" if metal else "mahogany"
 	var n := maxi(1, ceili(a.distance_to(b) / 0.23))
 	for i in range(n + 1):
@@ -827,7 +828,8 @@ func balustrade(a: Vector3, b: Vector3, metal := false) -> void:
 			var ra := a.lerp(b, float(ri) / float(rsegs)) + Vector3.UP * h
 			var rb := a.lerp(b, float(ri + 1) / float(rsegs)) + Vector3.UP * h
 			rod(ra, rb, 0.065, mat)
-	collision((a + b) * 0.5 + Vector3.UP * 0.55, Vector3(0.11, 1.1, a.distance_to(b)), Basis.looking_at(b - a).get_euler())
+	var col_h := 1.88 if tall_guard else 1.12
+	collision((a + b) * 0.5 + Vector3.UP * (col_h * 0.5), Vector3(0.13, col_h, a.distance_to(b)), Basis.looking_at(b - a).get_euler())
 
 func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
 	var length := a.distance_to(b)
@@ -835,27 +837,38 @@ func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
 	var mid := (a + b) * 0.5
 	var yaw := atan2(-dir.x, -dir.z)
 	if solid:
-		collision(mid + Vector3.UP * (height * 0.5), Vector3(0.14, height, length), Vector3(0.0, yaw, 0.0))
+		var col_h := maxf(height + 2.4, 5.2)
+		collision(mid + Vector3.UP * (col_h * 0.5), Vector3(0.22, col_h, length + 0.08), Vector3(0.0, yaw, 0.0))
+	var fsegs := maxi(1, ceili(length / 4.2))
+	# Continuous grounded concrete curb plinth making every perimeter boundary unmistakably clear
+	for fi in fsegs:
+		var sa := a.lerp(b, float(fi) / float(fsegs))
+		var sb := a.lerp(b, float(fi + 1) / float(fsegs))
+		var smid := (sa + sb) * 0.5
+		var slen := sa.distance_to(sb)
+		var curb := box(smid + Vector3.UP * 0.14, Vector3(0.24, 0.28, slen + 0.04), "cement")
+		curb.rotation.y = yaw
+		var cap := box(smid + Vector3.UP * 0.295, Vector3(0.28, 0.035, slen + 0.04), "dark_concrete")
+		cap.rotation.y = yaw
 	var posts := maxi(2, int(round(length / 2.4)) + 1)
 	for i in range(posts):
 		var p := a.lerp(b, float(i) / float(posts - 1))
-		tube(p, p + Vector3.UP * height, 0.045, 0.045, "rust_iron")
-		oval(p + Vector3.UP * (height + 0.03), Vector3(0.1, 0.06, 0.1), "rust_iron")
-		box(p + Vector3.UP * 0.05, Vector3(0.22, 0.1, 0.22), "cement")
-	var fsegs := maxi(1, ceili(length / 4.4))
-	for h in [0.14, height * 0.5, height - 0.12]:
+		tube(p + Vector3.UP * 0.26, p + Vector3.UP * height, 0.052, 0.048, "rust_iron")
+		oval(p + Vector3.UP * (height + 0.03), Vector3(0.11, 0.065, 0.11), "rust_iron")
+		box(p + Vector3.UP * 0.18, Vector3(0.28, 0.36, 0.28), "cement")
+	for h in [0.34, height * 0.54, height - 0.12]:
 		for fi in fsegs:
-			rod(a.lerp(b, float(fi) / float(fsegs)) + Vector3.UP * h, a.lerp(b, float(fi + 1) / float(fsegs)) + Vector3.UP * h, 0.042, "steel")
-	var slats := maxi(6, int(round(length / 0.22)))
+			rod(a.lerp(b, float(fi) / float(fsegs)) + Vector3.UP * h, a.lerp(b, float(fi + 1) / float(fsegs)) + Vector3.UP * h, 0.044, "steel")
+	var slats := maxi(6, int(round(length / 0.24)))
 	for i in range(slats):
 		var p := a.lerp(b, (i + 0.5) / float(slats))
 		var q := a.lerp(b, minf(1.0, (i + 1.5) / float(slats)))
-		rod(p + Vector3.UP * 0.14, q + Vector3.UP * (height - 0.12), 0.01, "coal")
-		rod(q + Vector3.UP * 0.14, p + Vector3.UP * (height - 0.12), 0.01, "coal")
+		rod(p + Vector3.UP * 0.32, q + Vector3.UP * (height - 0.12), 0.011, "coal")
+		rod(q + Vector3.UP * 0.32, p + Vector3.UP * (height - 0.12), 0.011, "coal")
 	# barbed wire coil on top
 	for fi in fsegs:
 		rod(a.lerp(b, float(fi) / float(fsegs)) + Vector3.UP * (height + 0.07), a.lerp(b, float(fi + 1) / float(fsegs)) + Vector3.UP * (height + 0.07), 0.018, "steel")
-	var coils := maxi(4, int(length / 0.35))
+	var coils := maxi(4, int(length / 0.38))
 	for i in range(coils):
 		var p := a.lerp(b, (i + 0.5) / float(coils)) + Vector3.UP * (height + 0.14)
 		var t := torus(p, 0.1, 0.115, "steel")

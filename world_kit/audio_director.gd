@@ -97,7 +97,7 @@ func sound(id: String, level := -12.0, pitch := 1.0) -> void:
 	voice.pitch_scale = pitch
 	voice.play()
 
-func footstep(area: String, running: bool) -> void:
+func footstep(area: String, running: bool, db_offset := 0.0, pitch_scale := 1.0) -> void:
 	var kind := "stone"
 	if "公路" in area or "街" in area or "雨" in area or "场" in area:
 		kind = "wet"
@@ -108,7 +108,7 @@ func footstep(area: String, running: bool) -> void:
 	var variant: int = (int(last_variant.get(kind, randi_range(0, 2))) + randi_range(1, 2)) % 3
 	last_variant[kind] = variant
 	last_step = kind + str(variant + 1)
-	sound(last_step, -12.0 if running else -16.5, randf_range(0.95, 1.05))
+	sound(last_step, (-12.0 if running else -16.5) + db_offset, randf_range(0.95, 1.05) * pitch_scale)
 
 func _attenuate(p: AudioStreamPlayer, target: float, delta: float) -> void:
 	p.volume_db = lerpf(p.volume_db, target, 1.0 - exp(-delta * 2.4))

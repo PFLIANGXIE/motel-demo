@@ -73,7 +73,7 @@ func _guests() -> void:
 	var tok := pickup("pickup_laundry_token", "laundry_token", Vector3(-12.38, 0.755, -2.13))
 	tok.prompt_text = "拾起桌上的黄铜圆片"
 	PropsKit.cot(w, Vector3(-13.95, 0, -9.37), 0, "shirt")
-	PropsKit.suitcase(w, Vector3(-14.45, 0, -6.86), 0.25)
+	PropsKit.suitcase(w, Vector3(-14.95, 0, -6.02), 0.12)
 	PropsKit.desk(w, Vector3(-12.08, 0, -6.04), PI)
 	PropsKit.desk_lamp(w, Vector3(-11.40, 0.82, -6.0))
 	PropsKit.wall_globe_sconce(w, Vector3(-15.47, 2.16, -8.1), Vector3.RIGHT, Color("8bbcc1"), 1.8)

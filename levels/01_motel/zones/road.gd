@@ -1,5 +1,7 @@
 extends MotelZone
 
+const Scenery := preload("res://world_kit/scenery_kit.gd")
+
 var neon: OmniLight3D
 var gate_lamp: MeshInstance3D
 var gate_light: SpotLight3D
@@ -16,17 +18,21 @@ func _yard() -> void:
 	w.fence_span(Vector3(2.2, 0, 7.8), Vector3(2.2, 0, 12))
 	w.fence_span(Vector3(14, 0, 9), Vector3(14, 0, 12))
 	w.fence_span(Vector3(14, 0, -15.5), Vector3(14, 0, -11))
-	w.fence_span(Vector3(2.2, 0, 12), Vector3(14, 0, 12), 1.58)
+	w.fence_span(Vector3(2.2, 0, 12), Vector3(14, 0, 12), 2.45)
+	# Painted yellow/black safety curb along the south mine-rail platform boundary
+	w.box(Vector3(8.1, 0.015, 11.72), Vector3(11.4, 0.03, 0.16), "road_stripe")
+	# Isolated drab decorative cargo crates tucked safely against the 3.46m west brick wall
+	PropsKit.scene_crate(w, Vector3(2.82, 0, -12.75), 0.06, Vector3(0.84, 0.72, 0.84))
+	PropsKit.scene_crate(w, Vector3(2.85, 0, -13.68), -0.10, Vector3(0.76, 0.64, 0.76))
 	w.facade_dressing("x", 2.2, -15.4, -11.76, 0, 3.46, 1)
 	w.facade_window("x", 2.2, -13.47, 1.15, 1.9, 1.5, 1, true)
 	neon = PropsKit.neon_motel_pylon(w, Vector3(3.4, 0, 4.85))
 	PropsKit.lettering(w, Vector3(4.25, 5.85, 4.637), "PALE PINE", 0.041, Color("231510")).rotation.y = PI
 	PropsKit.lettering(w, Vector3(4.25, 4.50, 4.676), "M O T E L", 0.028, Color("160e09")).rotation.y = PI
 	PropsKit.pump_canopy(w, Vector3(9.38, 0, -0.14))
-	PropsKit.industrial_skyline(w, -31.5, -20.0, 8, 8.2)
-	PropsKit.power_pole_line(w, [Vector3(15.1, 0, -28), Vector3(15.1, 0, -15), Vector3(22.8, 0, -12)])
-	w.add_mist_plane(Vector3(9.57, 1.7, -23.8), Vector2(23, 6.1), 0.54, 1.3)
-	w.add_mist_plane(Vector3(7.8, 1.3, 15.6), Vector2(21.0, 4.8), 0.48, 4.1)
+	Scenery.build_motel_surroundings(w)
+	w.add_mist_plane(Vector3(9.57, 1.7, -23.8), Vector2(26, 6.4), 0.44, 1.3)
+	w.add_mist_plane(Vector3(7.8, 1.4, 15.6), Vector2(24.0, 4.8), 0.40, 4.1)
 	# Vertical rain has no lateral drift. Open rectangles exclude canopies and eaves.
 	for rect: Rect2 in [Rect2(2.84, -14.94, 8.18, 8.43), Rect2(4.35, -6.51, 6.67, 3.02),
 			Rect2(2.82, -3.12, 4.34, 10.02), Rect2(7.16, 3.23, 3.88, 3.67),
@@ -41,9 +47,8 @@ func _yard() -> void:
 func _highway() -> void:
 	w.fence_span(Vector3(7.2, 0, -15.5), Vector3(8.0, 0, -15.5))
 	w.fence_span(Vector3(11.5, 0, -15.5), Vector3(14, 0, -15.5))
-	w.floor_slab(7.23, 14, -37, -15.5, 0, "asphalt")
-	for i in 8:
-		w.rod(Vector3(9.75, 0.005, -16.8-2.4*i), Vector3(9.75, 0.005, -17.85-2.4*i), 0.048, "cream")
+	# Concrete curb line flanking checkpoint road approach
+	w.box(Vector3(9.75, 0.015, -14.85), Vector3(3.4, 0.03, 0.16), "road_stripe")
 	gate_lamp = PropsKit.crossing(w, Vector3(9.75, 0, -15.5))
 	gate_light = w.spot_light(Vector3(9.75, 3.12, -15.12), Vector3(9.75, 0, -12.6), Color("cfe0dd"), 3.1, 8.6, 54.0, true)
 	var portal := LevelPortal.new()
@@ -136,6 +141,9 @@ func _trench() -> void:
 	PropsKit.vessel(w, Vector3(18.72, 0, 3.03), 0.52, 1.66)
 	PropsKit.vessel(w, Vector3(19.95, 0, 3.13), 0.45, 1.39, "blue")
 	PropsKit.shelf(w, Vector3(17.85, 0, 8.39), PI, "supply")
+	# Isolated decorative cargo stack in far south-east repair bay corner (far from any interactive crate)
+	PropsKit.scene_crate(w, Vector3(19.95, 0.0, 7.95), 0.14, Vector3(0.84, 0.72, 0.84))
+	PropsKit.scene_crate(w, Vector3(19.90, 0.72, 7.98), -0.22, Vector3(0.68, 0.58, 0.68))
 	w.strip(Vector3(16.31, 3.08, 5.4), Color("94bdd1"), 7.1)
 	w.light(Vector3(19.76, 0.51, 5.44), Color("ff8b44"), 1.58, 4.18)
 	var gate := PropsKit.chain_gate(w, Vector3(20.9, -1.45, 5.4))

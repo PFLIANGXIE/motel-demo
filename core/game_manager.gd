@@ -89,6 +89,9 @@ func _setup_input_actions() -> void:
 		"walk_left": KEY_A,
 		"walk_right": KEY_D,
 		"hurry": KEY_SHIFT,
+		"jump": KEY_SPACE,
+		"crouch": KEY_CTRL,
+		"crouch_toggle": KEY_C,
 	}
 	for id in keys:
 		if not InputMap.has_action(id):

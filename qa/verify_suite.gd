@@ -30,6 +30,11 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	var lc: Dictionary = g.levels.current_level.active_light_counts()
 	_check(int(lc.get("omnis", 0)) >= 14 and int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget keeps all zone lights lit (%d omnis) within GLES3 limits" % int(lc.get("omnis", 0)))
 	_test_zero_walk_light_flips()
+	_test_crate_separation("01_motel")
+	await _test_crouch_and_jump()
+	await _test_motel_boundaries()
+	g.player.place(Vector3(-8.0, 0.05, 5.8), 0.24, 0.0)
+	await _frames(3)
 	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible and not g.hud.play_hud.prompt_box.visible, "starts in clean Player Mode with minimal HUD")
 	_key(KEY_F9)
 	await _frames(2)
@@ -261,6 +266,8 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(g.levels.current_level_id == "02_town", "highway gate transitions to 02_town")
 	_check(g.state.inventory.is_used("motel_gate_key"), "GATE-01 key marked used after highway gate")
 	_check(g.find_children("*", "CharacterBody3D", true, false).size() == 1, "no enemies spawned in Chapter 2")
+	_test_crate_separation("02_town")
+	await _test_town_boundaries()
 
 	# 7. Chapter 2 Darkroom: enter through closed door via iris transit, read retouch memo, pick up battery & Bolt Cutters
 	await _use("door_town_darkroom", Vector3(-3.3, 0.05, 4.30))
@@ -401,6 +408,129 @@ func _join_picture() -> void:
 	_bag_click("item_photo_right")
 	_bag_click("combine")
 	_bag_click("item_photo_left")
+
+func _test_crate_separation(level_id: String) -> void:
+	var lvl: BaseLevel = g.levels.current_level
+	var icrates: Array = lvl.get_meta("interactive_crates", [])
+	var scrates: Array = lvl.get_meta("scene_crates", [])
+	var overlap := false
+	for ic in icrates:
+		var ip: Vector3 = ic["pos"]
+		var ih: Vector3 = ic["half"]
+		for sc in scrates:
+			var sp: Vector3 = sc["pos"]
+			var sh: Vector3 = sc["half"]
+			if absf(ip.y - sp.y) < 1.5 and absf(ip.x - sp.x) < (ih.x + sh.x + 0.5) and absf(ip.z - sp.z) < (ih.z + sh.z + 0.5):
+				overlap = true
+	_check(not overlap, level_id + " interactive crates strictly separated from decorative scene crates")
+	if level_id == "01_motel":
+		_check(lvl.find_child("SceneryNearMotel", true, false) != null and lvl.find_child("SceneryFarMotel", true, false) != null, "01_motel near and far outdoor scenery built")
+	elif level_id == "02_town":
+		_check(lvl.find_child("SceneryNearTown", true, false) != null and lvl.find_child("SceneryFarTown", true, false) != null, "02_town near and far outdoor scenery built")
+
+func _test_crouch_and_jump() -> void:
+	g.player.place(Vector3(-7.6, 0.05, 5.2), 0.0, 0.0)
+	await _frames(4)
+	# 1. Hold crouch lowers capsule height & camera eye smoothly
+	Input.action_press("crouch")
+	await _frames(14)
+	_check(g.player.crouching and g.player.capsule.height < 1.10 and g.player.head.position.y < 1.05, "hold crouch lowers capsule and camera cleanly")
+	# 2. Ceiling overhang prevents standing until overhead clearance is free
+	var ceiling_blocker := StaticBody3D.new()
+	var cs := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = Vector3(1.4, 0.14, 1.4)
+	cs.shape = b
+	ceiling_blocker.add_child(cs)
+	ceiling_blocker.position = Vector3(-7.6, 1.38, 5.2)
+	g.levels.current_level.add_child(ceiling_blocker)
+	await _frames(2)
+	Input.action_release("crouch")
+	await _frames(8)
+	_check(g.player.crouching and not g.player.can_stand_up(), "overhead obstacle prevents standing up from crouch")
+	ceiling_blocker.free()
+	await _frames(24)
+	_check(not g.player.crouching and g.player.capsule.height > 1.65 and g.player.head.position.y > 1.48, "player smoothly stands back up once headroom clears")
+	# 3. Toggle crouch (C) works both on and off
+	Input.action_press("crouch_toggle")
+	await _frames(2)
+	Input.action_release("crouch_toggle")
+	await _frames(6)
+	_check(g.player.crouching, "C key toggles crouch on")
+	Input.action_press("crouch_toggle")
+	await _frames(2)
+	Input.action_release("crouch_toggle")
+	await _frames(8)
+	_check(not g.player.crouching, "C key toggles crouch back off")
+	# 4. Jump reaches grounded human apex (~0.55..0.95m) and lands safely
+	var peak_y: float = g.player.global_position.y
+	Input.action_press("jump")
+	await _frames(2)
+	Input.action_release("jump")
+	for _i in 45:
+		await get_tree().physics_frame
+		peak_y = maxf(peak_y, g.player.global_position.y)
+		if _i > 8 and g.player.is_on_floor():
+			break
+	_check(peak_y >= 0.55 and peak_y <= 0.95 and g.player.is_on_floor(), "jump reaches grounded apex (%.2fm) and lands cleanly" % peak_y)
+
+func _test_motel_boundaries() -> void:
+	# 1. Cannot jump over South Tram safety fence (z = 12.0)
+	g.player.place(Vector3(5.6, 0.05, 11.2), PI, 0.0)
+	await _frames(3)
+	Input.action_press("walk_forward")
+	for i in 40:
+		if i % 16 == 2:
+			Input.action_press("jump")
+		elif i % 16 == 4:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	Input.action_release("walk_forward")
+	Input.action_release("jump")
+	_check(g.player.global_position.z < 11.95, "south tram perimeter fence blocks jumping out of bounds (z=%.2f)" % g.player.global_position.z)
+
+	# 2. Cannot jump over North Highway Gate 47 (z = -15.5)
+	g.player.place(Vector3(9.75, 0.05, -14.7), 0.0, 0.0)
+	await _frames(3)
+	Input.action_press("walk_forward")
+	for i in 40:
+		if i % 16 == 2:
+			Input.action_press("jump")
+		elif i % 16 == 4:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	Input.action_release("walk_forward")
+	Input.action_release("jump")
+	_check(g.player.global_position.z > -15.45, "highway gate 47 blocks jumping out of bounds (z=%.2f)" % g.player.global_position.z)
+
+	# 3. Cannot jump over 2F Veranda railing onto Gas Pump canopy roof (x = 11.67)
+	g.player.place(Vector3(12.25, 3.85, -1.5), PI * 0.5, 0.0)
+	await _frames(3)
+	Input.action_press("walk_forward")
+	for i in 40:
+		if i % 16 == 2:
+			Input.action_press("jump")
+		elif i % 16 == 4:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	Input.action_release("walk_forward")
+	Input.action_release("jump")
+	_check(g.player.global_position.x > 11.72 and g.player.global_position.y > 3.6, "2F veranda guard blocks vaulting onto pump roof (x=%.2f)" % g.player.global_position.x)
+
+func _test_town_boundaries() -> void:
+	g.player.place(Vector3(0.0, 0.05, 9.7), PI, 0.0)
+	await _frames(3)
+	Input.action_press("walk_forward")
+	for i in 40:
+		if i % 16 == 2:
+			Input.action_press("jump")
+		elif i % 16 == 4:
+			Input.action_release("jump")
+		await get_tree().physics_frame
+	Input.action_release("walk_forward")
+	Input.action_release("jump")
+	await _frames(22)
+	_check(g.player.global_position.z < 10.55 and g.player.is_on_floor(), "Chapter 2 south return checkpoint blocks walking or jumping into void (z=%.2f)" % g.player.global_position.z)
 
 func _test_zero_walk_light_flips() -> void:
 	var lvl: BaseLevel = g.levels.current_level
@@ -712,10 +842,36 @@ func _capture_frames(dir: String) -> void:
 	# 11. Courtyard wide shot looking across batched motel & service buildings
 	await _scene(dir, "courtyard_wide_batched", Vector3(5.8, 0.04, 5.2), Vector3(12.2, 2.3, -8.5))
 
-	# 12. Radial edge-blackout door transition mid-fade in front of closed Room 101 door
+	# 12. Visual audit: Interactive lockbox (Room 102) vs drab static scene crates (Repair Bay)
+	await _scene(dir, "crate_room102_interactive", Vector3(-11.8, 0.04, -7.45), Vector3(-13.58, 0.48, -7.51))
+	await _scene(dir, "crate_scene_drab", Vector3(17.4, 0.04, 7.6), Vector3(19.92, 0.65, 7.95))
+
+	# 13. Visual audit: Crouched POV inside Reception
+	g.player.place(Vector3(-7.6, 0.04, 5.1), 1.35, -0.05)
+	g.player._apply_crouch_state(true)
+	g.player.crouch_blend = 1.0
+	g.player.head.position.y = g.player.CROUCH_EYE
+	await _frames(5)
+	await _snap(dir, "crouch_pov_reception")
+	g.player._apply_crouch_state(false)
+	g.player.crouch_blend = 0.0
+	g.player.head.position.y = g.player.STAND_EYE
+
+	# 14. Visual audit: Outdoor Near + Far Vistas (Motel North Highway, South Tram, 2F Veranda)
+	await _scene(dir, "vista_motel_north_highway", Vector3(9.6, 0.04, -12.0), Vector3(9.8, 3.8, -42.0))
+	await _scene(dir, "vista_motel_south_tram", Vector3(6.8, 0.04, 8.2), Vector3(9.5, 2.2, 24.0))
+	await _scene(dir, "vista_motel_2f_veranda", Vector3(12.3, 3.84, 3.2), Vector3(4.0, 4.4, -28.0))
+
+	# 15. Radial edge-blackout door transition mid-fade in front of closed Room 101 door
 	g.hud.set_door_iris(0.56)
 	await _scene(dir, "door_iris_transition", Vector3(-8.1, 0.04, -2.45), Vector3(-9.8, 1.35, -2.45))
 	g.hud.set_door_iris(0.0)
+
+	# 16. Visual audit: Chapter 2 Rust Street Fog Alley south checkpoint + cohesive near/far skyline
+	g.levels.load_level("02_town", "from_motel")
+	await _frames(6)
+	await _scene(dir, "vista_town_south_gate", Vector3(0.0, 0.04, 5.2), Vector3(0.0, 2.8, 28.0))
+	await _scene(dir, "vista_town_alley_up", Vector3(-1.5, 0.04, 9.2), Vector3(4.5, 5.8, -14.0))
 
 	g.quit_game(0 if failures == 0 else 2)
 

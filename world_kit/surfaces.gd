@@ -47,6 +47,13 @@ const FINISHES := {
 	"glass":           ["painted_plaster_wall", "2f4240", 1.15, 0.20],
 	"cladding":        ["painted_plaster_wall", "686c69", 0.62, 0.88],
 	"amber_crust":     ["worn_cracked_plaster", "6e4016", 1.35, 0.36],
+	"crate_case":      ["painted_plaster_wall", "2b3c33", 1.30, 0.62],
+	"pine_foliage":    ["denim_fabric",         "192723", 1.15, 0.94],
+	"pine_bark":       ["rough_wood",           "2d241e", 0.92, 0.88],
+	"wet_earth":       ["dirty_concrete",       "242827", 0.42, 0.88],
+	"slate_ridge":     ["dirty_concrete",       "2b3438", 0.24, 0.92],
+	"road_stripe":     ["worn_cracked_plaster", "b68f40", 1.15, 0.76],
+	"rust_car":        ["rusty_metal_shutter",  "3b4a4e", 0.95, 0.66],
 	# Emissive fixtures
 	"warm":            ["worn_cracked_plaster", "f2e6c9", 2.00, 0.36],
 	"lamp":            ["painted_plaster_wall", "d48d46", 2.00, 0.38],
@@ -54,6 +61,7 @@ const FINISHES := {
 	"neon_amber":      ["painted_plaster_wall", "b86416", 2.00, 0.34],
 	"ice":             ["worn_cracked_plaster", "bfd8d4", 2.00, 0.36],
 	"window":          ["rusty_metal_shutter",  "b8925e", 0.90, 0.44],
+	"distant_window":  ["worn_cracked_plaster", "d6a664", 1.20, 0.45],
 	"jade":            ["painted_plaster_wall", "55735c", 0.95, 0.88],
 	"cream":           ["worn_cracked_plaster", "a39782", 0.65, 0.88],
 }
@@ -65,6 +73,7 @@ const LAMPS := {
 	"neon_amber":     ["f2891d", 0.95],
 	"ice":            ["cde6e2", 0.95],
 	"window":         ["cc9e62", 0.55],
+	"distant_window": ["cf9c58", 0.52],
 }
 
 static func create() -> Dictionary:
@@ -88,7 +97,7 @@ static func create() -> Dictionary:
 		mat.roughness_texture = load(base + "_r.jpg")
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 		mat.roughness = float(entry[3])
-		mat.metallic = 0.32 if key in ["steel", "brass", "gilded", "chrome", "copper", "coal", "oxide", "rust_iron", "corrugated"] else (0.10 if key == "dark_tile" else 0.0)
+		mat.metallic = 0.32 if key in ["steel", "brass", "gilded", "chrome", "copper", "coal", "oxide", "rust_iron", "corrugated", "rust_car"] else (0.10 if key in ["dark_tile", "crate_case"] else 0.0)
 		mat.metallic_specular = 0.60 if key in ["dark_tile", "ceramic", "mahogany", "brass", "gilded", "chrome", "copper", "porcelain", "enamel_green"] else 0.34
 		mat.uv1_triplanar = true
 		mat.uv1_world_triplanar = true

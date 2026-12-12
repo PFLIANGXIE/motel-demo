@@ -2,14 +2,16 @@ extends BaseLevel
 ## Chapter 2: Rust-Belt Fog Alley + Crimson Darkroom + Haunched Pitch-Black Red-Beacon B1 Underground Tunnel.
 ## Note: Enemies disabled per current Demo scope (SPAWN_THREATS := false).
 
+const Scenery := preload("res://world_kit/scenery_kit.gd")
+
 var stalker = null
 var red_beacon: OmniLight3D = null
 var beacon_clock := 0.0
 
 func construct() -> void:
-	setup_sky("14181d", "474f52", "3b4346", 0.34)
-	air.ambient_light_color = Color("707679")
-	air.ambient_light_energy = 0.05
+	setup_sky("15191d", "495252", "3f4748", 0.24)
+	air.ambient_light_color = Color("7b807d")
+	air.ambient_light_energy = 0.06
 
 	var wet_mat := palette["wet_asphalt"] as ShaderMaterial
 	wet_mat.set_shader_parameter("lamp_a", Vector3(-4.2, 2.2, 5.5))
@@ -25,13 +27,14 @@ func construct() -> void:
 
 	_build_south_fog_alley_and_darkroom()
 	_build_b1_underground_red_tunnel()
+	Scenery.build_town_surroundings(self)
 
 	# Rain strictly outside in the south fog alley
 	var rain := add_rain(Vector3(2.48, 8.2, 6.5), Vector3(6.32, 0.1, 3.8), 180)
 	rain.direction = Vector3.DOWN
 	rain.spread = 0.0
 	rain.gravity = Vector3.DOWN * rain.gravity.length()
-	add_mist_plane(Vector3(0.0, 1.5, 11.4), Vector2(18.0, 4.0), 0.38, 2.2)
+	add_mist_plane(Vector3(0.0, 1.6, 13.8), Vector2(22.0, 4.4), 0.34, 2.2)
 
 func _build_south_fog_alley_and_darkroom() -> void:
 	floor_slab(-10.8, 10.8, 2.2, 10.8, 0.0, "wet_asphalt")
@@ -44,16 +47,43 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	facade_window("x", 10.6, 8.0, 4.2, 1.25, 1.45, -1.0, true, "cement")
 	PropsKit.wall_clock(self, Vector3(10.42, 3.3, 6.4), -PI * 0.5)
 
+	# Static decorative shipping crates tucked neatly against east Fog Alley wall (isolated from interactables & perimeter gate)
+	PropsKit.scene_crate(self, Vector3(9.45, 0.0, 3.65), 0.08, Vector3(0.86, 0.74, 0.86))
+	PropsKit.scene_crate(self, Vector3(9.40, 0.0, 4.65), -0.14, Vector3(0.76, 0.64, 0.76))
+	PropsKit.scene_crate(self, Vector3(9.48, 0.74, 3.68), 0.28, Vector3(0.66, 0.56, 0.66))
+
 	# Sodium streetlamp on east wall
 	tube(Vector3(9.8, 0.0, 6.4), Vector3(9.8, 4.8, 6.4), 0.08, 0.06, "rust_iron")
 	rod(Vector3(9.8, 4.75, 6.4), Vector3(8.2, 4.65, 6.4), 0.07, "rust_iron")
 	box(Vector3(8.1, 4.55, 6.4), Vector3(0.46, 0.14, 0.28), "neon_amber")
 	spot_light(Vector3(8.1, 4.40, 6.4), Vector3(4.5, 0.0, 6.4), Color("ffb05c"), 3.6, 9.5, 52.0, true)
 
-	# South return gate to Motel
+	# South return checkpoint gate to Motel — clear roadblock & jump-proof map boundary!
 	for x in [-2.0, 2.0]:
-		tube(Vector3(x, 0.0, 10.5), Vector3(x, 3.2, 10.5), 0.11, 0.11, "rust_iron")
-	rod(Vector3(-2.0, 3.15, 10.5), Vector3(2.0, 3.15, 10.5), 0.12, "rust_iron")
+		box(Vector3(x, 0.22, 10.62), Vector3(0.56, 0.44, 0.56), "cement", true)
+		tube(Vector3(x, 0.22, 10.62), Vector3(x, 3.45, 10.62), 0.12, 0.11, "rust_iron")
+	rod(Vector3(-2.0, 3.35, 10.62), Vector3(2.0, 3.35, 10.62), 0.12, "rust_iron")
+	PropsKit.plate(self, Vector3(0.0, 3.35, 10.48), PI, "47 号公路  /  镇口卡口", 2.65)
+	# Striped steel checkpoint arm & vertical anti-crawl bars + painted pavement boundary line
+	box(Vector3(0.0, 1.08, 10.62), Vector3(3.85, 0.20, 0.11), "bone")
+	for bi in 7:
+		var stripe := box(Vector3(0.52 * (bi - 3), 1.08, 10.55), Vector3(0.20, 0.21, 0.02), "red")
+		stripe.rotation.z = -0.32
+	for si in 12:
+		var sx := -1.65 + float(si) * 0.30
+		tube(Vector3(sx, 0.18, 10.62), Vector3(sx, 1.00, 10.62), 0.013, 0.013, "steel", null, 6)
+	rod(Vector3(-1.72, 0.22, 10.62), Vector3(1.72, 0.22, 10.62), 0.024, "rust_iron")
+	box(Vector3(0.0, 0.015, 10.22), Vector3(3.9, 0.03, 0.16), "road_stripe")
+	# Flanking Jersey concrete roadblocks outside gate posts & tall barbed-wire parapet coping on south walls
+	Scenery.concrete_barrier(self, self, Vector3(-3.35, 0.0, 10.25), 0.08, 1.80, true)
+	Scenery.concrete_barrier(self, self, Vector3(3.35, 0.0, 10.25), -0.08, 1.80, true)
+	for wall_span: Vector2 in [Vector2(-10.6, -2.0), Vector2(2.0, 10.6)]:
+		var wm := (wall_span.x + wall_span.y) * 0.5
+		var wl := wall_span.y - wall_span.x
+		box(Vector3(wm, 4.26, 10.6), Vector3(wl + 0.1, 0.16, 0.42), "cement")
+		rod(Vector3(wall_span.x, 4.55, 10.6), Vector3(wall_span.y, 4.55, 10.6), 0.02, "steel")
+	# Solid jump-proof map boundary collider across the south return gate (player interacts at z <= 10.2)
+	collision(Vector3(0.0, 2.4, 10.66), Vector3(4.3, 4.8, 0.32))
 	var foot_back := LevelPortal.new()
 	foot_back.uid = "portal_town_to_motel"
 	foot_back.prompt_text = "沿雾中公路往回走"
@@ -264,9 +294,8 @@ func _build_b1_underground_red_tunnel() -> void:
 	breaker.sync_state(game)
 	breaker.bind_to(self)
 
-	# Slatted wooden supply crate holding Industrial Amber Solvent Canister
-	box(Vector3(7.4, 0.45, -10.4), Vector3(1.48, 0.90, 0.96), "motel_wood", true)
-	box(Vector3(7.4, 0.92, -10.4), Vector3(1.56, 0.05, 1.04), "timber")
+	# Clean industrial steel-frame workbench holding the Amber Solvent canister (distinct from interactive lockboxes)
+	PropsKit.steel_bench(self, Vector3(7.4, 0.0, -10.4), 0.0, 1.48, 0.96, 0.945)
 	light(Vector3(7.4, 2.3, -10.4), Color("ffaa42"), 1.35, 5.0)
 	var solvent := PickupItem.new()
 	solvent.uid = "pickup_amber_solvent"
@@ -330,9 +359,9 @@ func update_atmosphere(cam_pos: Vector3, delta: float) -> void:
 	if is_instance_valid(red_beacon):
 		red_beacon.light_energy = 2.6 + 0.9 * sin(beacon_clock * 3.8)
 	var is_outdoor := cam_pos.z > 2.3 and cam_pos.x > -4.4
-	outdoor_mix = lerpf(outdoor_mix, 0.95 if is_outdoor else 0.02, 1.0 - exp(-delta * 4.5))
-	air.fog_light_color = Color("12090a").lerp(Color("3c4547"), outdoor_mix)
-	air.fog_density = lerpf(0.32, 0.76, outdoor_mix)
-	air.fog_depth_begin = lerpf(2.5, 3.2, outdoor_mix)
-	air.fog_depth_end = lerpf(18.0, 26.0, outdoor_mix)
-	air.ambient_light_energy = lerpf(0.036, 0.22, outdoor_mix)
+	outdoor_mix = lerpf(outdoor_mix, 0.96 if is_outdoor else 0.02, 1.0 - exp(-delta * 4.5))
+	air.fog_light_color = Color("12090a").lerp(Color("424b4c"), outdoor_mix)
+	air.fog_density = lerpf(0.32, 0.68, outdoor_mix)
+	air.fog_depth_begin = lerpf(2.5, 3.4, outdoor_mix)
+	air.fog_depth_end = lerpf(18.0, 48.0, outdoor_mix)
+	air.ambient_light_energy = lerpf(0.036, 0.24, outdoor_mix)

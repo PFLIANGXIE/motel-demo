@@ -718,32 +718,120 @@ static func safe(w: BaseLevel, p: Vector3) -> Node3D:
 	lettering(leaf, Vector3(0.48, -0.36, 0.105), "GATE   01", 0.009)
 	return leaf
 
-## Planked transit crate. Removing the nailed cover exposes the storage tray.
+## Interactive heavy transit lockbox (visually distinct from plain scene crates).
+## Removing the nailed pry-boards or cutting the mining chains exposes the inner storage tray.
 static func crate(w: BaseLevel, p: Vector3, chained := false) -> Node3D:
+	var list: Array = w.get_meta("interactive_crates", [])
+	list.append({"pos": p, "half": Vector3(0.64, 0.38, 0.44)})
+	w.set_meta("interactive_crates", list)
 	var r := mount(w, p)
-	for i in 4:
+	# Heavy iron skid feet lifting the lockbox slightly off the floor
+	for sx: float in [-0.46, 0.46]:
+		w.box(Vector3(sx, 0.025, 0.0), Vector3(0.14, 0.05, 0.78), "coal", false, r)
+	# Reinforced dark-olive enameled hollow lockbox walls (4 walls + floor so interior tray is open when lid lifts!)
+	for s: float in [-1.0, 1.0]:
+		w.box(Vector3(0.0, 0.34, 0.365 * s), Vector3(1.18, 0.58, 0.05), "crate_case", false, r)
+		w.box(Vector3(0.565 * s, 0.34, 0.0), Vector3(0.05, 0.58, 0.78), "crate_case", false, r)
+	w.box(Vector3(0.0, 0.08, 0.0), Vector3(1.14, 0.06, 0.74), "crate_case", false, r)
+	# Recessed upper & lower iron rim framing + brass corner armor plates
+	for y_rim: float in [0.09, 0.60]:
 		for s: float in [-1.0, 1.0]:
-			w.box(Vector3(0, 0.09+0.16*i, 0.39*s), Vector3(1.22, 0.149, 0.044), "timber", false, r)
-			w.box(Vector3(0.58*s, 0.09+0.16*i, 0), Vector3(0.05, 0.149, 0.78), "slats", false, r)
-	for x: float in [-0.53, 0.53]:
-		for z: float in [-0.41, 0.41]:
-			w.box(Vector3(x, 0.33, z), Vector3(0.085, 0.66, 0.058), "rust_iron", false, r)
-			for y: float in [0.09, 0.52]:
-				w.oval(Vector3(x, y, z*1.08), Vector3.ONE*0.034, "chrome", r)
-	w.box(Vector3(0, 0.49, 0), Vector3(1.15, 0.04, 0.76), "dark_carpet", false, r)
-	w.collision(p+Vector3.UP*0.26, Vector3(1.22, 0.52, 0.82))
-	var hinge := mount(r, Vector3(0, 0.675, -0.42))
+			w.box(Vector3(0.0, y_rim, 0.39 * s), Vector3(1.23, 0.055, 0.055), "coal", false, r)
+			w.box(Vector3(0.59 * s, y_rim, 0.0), Vector3(0.055, 0.055, 0.83), "coal", false, r)
+	for x: float in [-0.57, 0.57]:
+		for z: float in [-0.39, 0.39]:
+			w.box(Vector3(x, 0.345, z), Vector3(0.11, 0.59, 0.08), "brass" if chained else "gilded", false, r)
+			for y: float in [0.14, 0.54]:
+				w.oval(Vector3(x * 1.03, y, z * 1.08), Vector3.ONE * 0.032, "chrome", r)
+	# Twin steel side carry handles & front brass toggle clasps
+	for sx: float in [-0.615, 0.615]:
+		w.rod(Vector3(sx, 0.36, -0.16), Vector3(sx, 0.36, 0.16), 0.024, "chrome", r)
+		for sz: float in [-0.15, 0.15]:
+			w.box(Vector3(sx, 0.36, sz), Vector3(0.04, 0.07, 0.04), "coal", false, r)
+	for cx: float in [-0.30, 0.30]:
+		w.box(Vector3(cx, 0.48, 0.415), Vector3(0.09, 0.18, 0.035), "gilded", false, r)
+		w.box(Vector3(cx, 0.56, 0.43), Vector3(0.06, 0.04, 0.03), "coal", false, r)
+	# Front identification stencil plate
+	w.box(Vector3(0.0, 0.34, 0.405), Vector3(0.36, 0.15, 0.025), "coal", false, r)
+	w.box(Vector3(0.0, 0.34, 0.42), Vector3(0.30, 0.09, 0.014), "paper" if chained else "red", false, r)
+	# Padded interior tray (exposed once cover lifts; keep collider flush at tray level y=0.51 for clean pickup LOS!)
+	w.box(Vector3(0.0, 0.49, 0.0), Vector3(1.12, 0.04, 0.72), "dark_carpet", false, r)
+	w.collision(p + Vector3.UP * 0.255, Vector3(1.24, 0.51, 0.84))
+
+	# Dynamic hinged cover: unmistakable nailed pry-boards vs wrapped steel mining chains
+	var hinge := mount(r, Vector3(0, 0.655, -0.41))
 	hinge.set_meta("dynamic", true)
 	hinge.set_meta("motion", "lid")
-	var lid := mount(hinge, Vector3.BACK*0.42)
-	for i in 5:
-		w.box(Vector3(0, 0, (i-2)*0.17), Vector3(1.26, 0.052, 0.16), "timber", false, lid)
-	for s: float in [-1.0, 1.0]:
-		w.rod(Vector3(-0.54, 0.052, s*0.32), Vector3(0.54, 0.052, -s*0.32), 0.075, "steel" if chained else "motel_wood", lid)
-	w.box(Vector3(0, 0.102, 0), Vector3(0.24, 0.04, 0.16), "gilded" if chained else "red", false, lid)
+	var lid := mount(hinge, Vector3.BACK * 0.41)
+	w.box(Vector3(0.0, 0.02, 0.0), Vector3(1.25, 0.065, 0.84), "crate_case", false, lid)
+	w.box(Vector3(0.0, 0.055, 0.0), Vector3(1.27, 0.025, 0.86), "coal", false, lid)
 	if chained:
-		w.torus(Vector3(0, 0.145, 0), 0.06, 0.081, "chrome", lid, Vector3(PI/2, 0, 0))
+		# Criss-crossing heavy mining chains + chunky front brass padlock
+		for s: float in [-1.0, 1.0]:
+			for k in 9:
+				var f := float(k) / 8.0
+				var lp := Vector3(lerpf(-0.54, 0.54, f), 0.095, lerpf(s * 0.34, -s * 0.34, f))
+				var link := w.torus(lp, 0.024, 0.040, "chrome", lid)
+				link.rotation.y = s * 0.65
+				link.rotation.x = PI * 0.5 if k % 2 == 0 else 0.32
+		# Center heavy brass lock body + steel shackle
+		w.box(Vector3(0.0, 0.115, 0.0), Vector3(0.24, 0.07, 0.18), "gilded", false, lid)
+		w.torus(Vector3(0.0, 0.165, 0.0), 0.055, 0.078, "chrome", lid, Vector3(PI * 0.5, 0, 0))
+		w.box(Vector3(0.0, 0.03, 0.44), Vector3(0.16, 0.18, 0.07), "gilded", false, lid)
+		w.torus(Vector3(0.0, 0.12, 0.44), 0.045, 0.062, "chrome", lid, Vector3(PI * 0.5, 0, 0))
+	else:
+		# Bold red seal stripe + two thick diagonal pry-boards nailed down with shiny chrome nail heads
+		w.box(Vector3(0.0, 0.072, 0.0), Vector3(0.26, 0.018, 0.87), "red", false, lid)
+		for s: float in [-1.0, 1.0]:
+			var batten := w.box(Vector3(0.0, 0.098, 0.0), Vector3(1.16, 0.045, 0.15), "timber", false, lid)
+			batten.rotation.y = s * 0.50
+			for nx: float in [-0.46, 0.46]:
+				var np := Vector3(nx * cos(s * 0.50), 0.132, -nx * sin(s * 0.50))
+				w.cylinder(np, 0.022, 0.034, "chrome", lid, 8)
+		# Subtle pry gap bar along front lip inviting crowbar insertion
+		w.box(Vector3(0.0, 0.018, 0.432), Vector3(0.34, 0.028, 0.028), "red", false, lid)
 	return hinge
+
+## Plain static decorative cargo/shipping crate — drab slatted wood with no clasps, straps, or lid seam.
+## Never stacked on or overlapping any interactive crate.
+static func scene_crate(w: BaseLevel, p: Vector3, yaw := 0.0, size := Vector3(0.84, 0.72, 0.84), mat := "slats") -> void:
+	var list: Array = w.get_meta("scene_crates", [])
+	list.append({"pos": p, "half": size * 0.5})
+	w.set_meta("scene_crates", list)
+	var r := mount(w, p, yaw)
+	var hx := size.x * 0.5
+	var hy := size.y * 0.5
+	var hz := size.z * 0.5
+	# Core recessed rough-wood box
+	w.box(Vector3(0, hy, 0), size - Vector3(0.07, 0.06, 0.07), "motel_wood", false, r)
+	# Outer corner frame battens (plain drab timber — zero brass, zero red seal, zero hinges)
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			w.box(Vector3(sx * (hx - 0.04), hy, sz * (hz - 0.04)), Vector3(0.085, size.y, 0.085), mat, false, r)
+	for sy: float in [0.045, size.y - 0.045]:
+		for sz: float in [-1.0, 1.0]:
+			w.box(Vector3(0, sy, sz * (hz - 0.035)), Vector3(size.x, 0.085, 0.07), mat, false, r)
+		for sx: float in [-1.0, 1.0]:
+			w.box(Vector3(sx * (hx - 0.035), sy, 0), Vector3(0.07, 0.085, size.z), mat, false, r)
+	# Single diagonal bracing slat on front/back faces
+	for sz: float in [-1.0, 1.0]:
+		w.rod(Vector3(-hx + 0.07, 0.08, sz * (hz - 0.02)), Vector3(hx - 0.07, size.y - 0.08, sz * (hz - 0.02)), 0.055, mat, r)
+	w.collision(p + Vector3.UP * hy, size, Vector3(0.0, yaw, 0.0))
+
+## Bolted steel-frame industrial workbench (top surface at y = height).
+static func steel_bench(w: BaseLevel, p: Vector3, yaw := 0.0, length := 1.48, depth := 0.96, height := 0.945) -> void:
+	var r := mount(w, p, yaw)
+	var hx := length * 0.5 - 0.07
+	var hz := depth * 0.5 - 0.07
+	for sx: float in [-hx, hx]:
+		for sz: float in [-hz, hz]:
+			w.box(Vector3(sx, height * 0.48, sz), Vector3(0.065, height - 0.05, 0.065), "steel", false, r)
+	# Lower industrial shelf & cross-ties
+	w.box(Vector3(0, 0.24, 0), Vector3(length - 0.08, 0.04, depth - 0.08), "rust_iron", false, r)
+	w.box(Vector3(0, height - 0.055, 0), Vector3(length - 0.04, 0.04, depth - 0.04), "coal", false, r)
+	# Thick beveled wooden workbench top
+	w.box(Vector3(0, height - 0.025, 0), Vector3(length + 0.04, 0.05, depth + 0.04), "timber", false, r)
+	w.collision(p + Vector3.UP * (height * 0.5), Vector3(length + 0.04, height, depth + 0.04), Vector3(0.0, yaw, 0.0))
 
 static func memorial(w: BaseLevel, p: Vector3) -> void:
 	w.box(p, Vector3(1.48, 1.62, 0.14), "mahogany")
@@ -937,10 +1025,15 @@ static func crossing(w: BaseLevel, p: Vector3) -> MeshInstance3D:
 	w.box(Vector3(0, 1.05, 0), Vector3(3.35, 0.20, 0.11), "bone", false, r)
 	for i in 7:
 		w.box(Vector3(0.46*(i-3), 1.05, 0.064), Vector3(0.19, 0.207, 0.018), "red", false, r).rotation.z = -0.32
+	# Hanging steel anti-crawl skirt under barrier arm so crouched/jumping players clearly see a closed gate
+	for si in 11:
+		var sx := -1.50 + si * 0.30
+		w.tube(Vector3(sx, 0.18, 0.0), Vector3(sx, 0.96, 0.0), 0.012, 0.012, "steel", r, 6)
+	w.rod(Vector3(-1.55, 0.22, 0.0), Vector3(1.55, 0.22, 0.0), 0.022, "rust_iron", r)
 	w.box(Vector3(0, 1.26, 0.06), Vector3(0.54, 0.56, 0.22), "coal", false, r)
 	w.cylinder(Vector3(0, 1.18, 0.18), 0.089, 0.04, "brass", r).rotation.x = PI/2
 	w.box(Vector3(0, 1.18, 0.21), Vector3(0.022, 0.09, 0.018), "coal", false, r)
-	w.collision(p+Vector3.UP, Vector3(3.55, 2.0, 0.22))
+	w.collision(p+Vector3.UP*2.4, Vector3(3.60, 4.8, 0.30))
 	var signal_lamp := w.box(Vector3(0, 1.42, 0.18), Vector3(0.38, 0.082, 0.04), "neon_red", false, r)
 	signal_lamp.set_meta("dynamic", true)
 	signal_lamp.set_meta("arm", arm)
