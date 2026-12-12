@@ -51,6 +51,7 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	# 2. Indoor Reception: read ledger, pick up crowbar, Room 101 key & dry batteries (supplies stack)
 	await _focus_and_use(ledger_node, Vector3(-8.5, 0.05, 4.88))
 	_check(g.mode == "document" and g.doc_sheet_only and g.state.documents.has("motel_ledger"), "motel ledger opens as tactile single sheet")
+	_check(not ledger_node.visible and not ledger_node.enabled, "motel ledger vanishes from reception desk after pickup")
 	_check(g.state.inventory.items_in_tab("notes").has("note_motel_ledger") and str(g.state.get_document("motel_ledger").get("paper_style", "")) == "ledger", "motel ledger stored as ledger paper item in notes tab")
 	g.set_mode("play")
 	await _frames(2)
@@ -120,14 +121,23 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _use("office", Vector3(-5.94, 0.05, 4.85))
 	await _read_at("gate_procedure", Vector3(-1.19, 0.05, 5.62))
 
-	# Photo halves combine, drag-and-drop grid/hotbar & paper-note hotbar viewing!
-	g.set_mode("inventory")
+	# Simplified 2-page backpack: unified auto-sort, drag-to-hotbar, drag-to-combine & 2nd-page documents!
+	g.open_inventory_at("items")
 	await _test_backpack_dnd_and_notes()
-	g.hud.backpack_view.active_tab = "puzzle"
-	g.hud.backpack_view._render()
-	_join_picture()
+	_check(g.hud.backpack_view.active_page == "items", "backpack returns cleanly to unified items page")
+	_bag_click("item_photo_right")
+	_bag_click("combine")
+	_check(g.hud.backpack_view.combine_source == "photo_right", "combine button arms source item")
+	_check(g.hud.backpack_view.cancel_submode() and g.hud.backpack_view.combine_source == "", "cancel_submode disarms combine cleanly")
+	var p_left := g.hud.backpack_view.find_child("item_photo_left", true, false) as BackpackSlot
+	var p_right := g.hud.backpack_view.find_child("item_photo_right", true, false) as BackpackSlot
+	_check(p_left != null and p_right != null, "both torn halves visible together on unified items page")
+	if p_left and p_right:
+		var pl_pay: Variant = p_left._get_drag_data(Vector2.ZERO)
+		_check(p_right._can_drop_data(Vector2.ZERO, pl_pay), "dragging torn half onto matching half is accepted")
+		p_right._drop_data(Vector2.ZERO, pl_pay)
 	var merged: TextureRect = g.hud.backpack_view.detailed_icon
-	_check(g.hud.backpack_view.selected_id == "festival_photo" and merged.modulate.a == 0.0, "combination assembles the two icons before revealing the print")
+	_check(g.hud.backpack_view.selected_id == "festival_photo" and merged.modulate.a == 0.0, "drag combination assembles the two icons before revealing the print")
 	await _frames(10)
 	_check(merged.modulate.a == 1.0 and inv.has_item("festival_photo") and not inv.has_item("photo_right") and not inv.has_item("photo_left"), "recipe combines both halves once")
 	_bag_click("item_festival_photo")
@@ -255,7 +265,9 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	# 7. Chapter 2 Darkroom: enter through closed door via iris transit, read retouch memo, pick up battery & Bolt Cutters
 	await _use("door_town_darkroom", Vector3(-3.3, 0.05, 4.30))
 	_check(g.player.global_position.x < -5.0, "Chapter 2 Darkroom door transitions cleanly inside while staying closed")
-	await _focus_and_use(_find_interactable("doc_darkroom_memo"), Vector3(-8.1, 0.05, 4.8))
+	var darkroom_memo := _find_interactable("doc_darkroom_memo")
+	await _focus_and_use(darkroom_memo, Vector3(-8.1, 0.05, 4.8))
+	_check(not darkroom_memo.visible and not darkroom_memo.enabled, "Chapter 2 darkroom memo vanishes from sink after pickup")
 	g.set_mode("play")
 	await _frames(2)
 	await _focus_and_use(_find_interactable("pickup_town_battery_darkroom"), Vector3(-8.2, 0.05, 8.15))
@@ -263,7 +275,12 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _focus_and_use(_find_interactable("pickup_bolt_cutters"), Vector3(-7.2, 0.05, 6.9))
 	_check(g.state.inventory.has_item("bolt_cutters") and g.state.inventory.hotbar[2] == "bolt_cutters", "bolt_cutters collected & auto-bound to hotbar slot 3")
 
-	# 8. Chapter 2 Haunched B1 Tunnel: power tram & collect amber_solvent
+	# 8. Chapter 2 Haunched B1 Tunnel: tear wall notice, power tram & collect amber_solvent
+	var wall_notice := _find_interactable("doc_mining_notice")
+	await _focus_and_use(wall_notice, Vector3(9.1, 0.05, 0.2))
+	_check(g.state.documents.has("mining_notice") and not wall_notice.visible and not wall_notice.enabled, "Chapter 2 tunnel wall notice vanishes from wall after pickup")
+	g.set_mode("play")
+	await _frames(2)
 	await _focus_and_use(_find_interactable("mech_town_tram_breaker"), Vector3(8.5, 0.05, -5.2))
 	_check(bool(g.state.get_flag("tram_powered", false)), "B1 substation breaker powers tram network")
 	await _focus_and_use(_find_interactable("pickup_amber_solvent"), Vector3(7.4, 0.05, -9.1))
@@ -326,6 +343,12 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 		_check(g.state.get_flag(id), "resume flag "+id)
 	for id: String in ["pickup_motel_gate_key", "pickup_main_fuse", "pickup_laundry_token", "pickup_store_battery", "pickup_oath_tape"]:
 		_check(not _find_interactable(id).visible and not _find_interactable(id).enabled, "no respawn "+id)
+	for doc_uid: String in ["doc_motel_ledger", "doc_room101_letter", "doc_miner_note", "doc_countdown", "doc_gate_procedure", "doc_janitor", "doc_laundry_order", "doc_sample", "doc_baggage", "doc_watch_shift", "doc_dispatch", "doc_oil_pit_escape", "doc_attic_tags"]:
+		var dnode := _find_interactable(doc_uid)
+		_check(dnode != null and not dnode.visible and not dnode.enabled, "collected world document stays gone after reload: " + doc_uid)
+	for fix_uid: String in ["doc_hour_hand", "doc_minute_hand"]:
+		var fnode := _find_interactable(fix_uid)
+		_check(fnode != null and fnode.visible and fnode.enabled, "architectural fixture stays inspectable after reload: " + fix_uid)
 	_check(g.state.documents.has("attic_tags") and g.state.documents.has("oil_pit_escape") and inv.has_item("oath_tape"), "all three rewards persist")
 	_check(g.find_children("*", "CharacterBody3D", true, false).size() == 1 and get_tree().get_nodes_in_group("threat_anchors").size() == 3, "anchors without live threats on return")
 	await _walk_links()
@@ -347,8 +370,14 @@ func _use(id: String, p: Vector3) -> void:
 	await _focus_and_use(_find_interactable(id), p)
 
 func _read_at(id: String, p: Vector3) -> void:
+	var node := _find_interactable("doc_" + id) as DocumentProp
 	await _use("doc_"+id, p)
 	_check(g.mode == "document" and g.state.documents.has(id), "archive "+id)
+	if node != null:
+		if node.fixed_fixture:
+			_check(node.visible and node.enabled, "fixture remains in world: " + id)
+		else:
+			_check(not node.visible and not node.enabled, "picked document disappears from map: " + id)
 	g.set_mode("play")
 
 func _key(k: Key) -> void:
@@ -423,29 +452,33 @@ func _test_desk_lamp_stability(stand_at: Vector3, lamp_pos: Vector3) -> void:
 func _test_backpack_dnd_and_notes() -> void:
 	var inv: InventorySystem = g.state.inventory
 	var bag: BackpackMenu = g.hud.backpack_view
-	# 1. Drag flashlight from tools grid slot 0 to empty grid slot 7
-	bag.active_tab = "tools"
-	bag._render()
-	var src_slot := bag.find_child("item_flashlight", true, false) as BackpackSlot
-	var dst_slot := bag.find_child("grid_slot_7", true, false) as BackpackSlot
-	_check(src_slot != null and dst_slot != null, "draggable BackpackSlot instances found in tools grid")
-	if src_slot and dst_slot:
-		var payload: Variant = src_slot._get_drag_data(Vector2.ZERO)
-		_check(dst_slot._can_drop_data(Vector2.ZERO, payload), "empty grid cell accepts dragged item")
-		dst_slot._drop_data(Vector2.ZERO, payload)
-		_check(inv.grid_slots_for("tools")[7] == "flashlight" and inv.grid_slots_for("tools")[0] == "", "dragging moves item to target sparse grid cell")
-	# 2. Switch to notes tab & drag crumpled miner_note onto Hotbar slot 3 (index 2)
-	bag.active_tab = "notes"
-	bag._render()
+	# 1. Unified Page 1 ("items") auto-sorts: tools -> active keys -> puzzle -> supplies -> evidence -> used keys
+	var sorted := inv.sorted_gear_items()
+	var idx_torch := sorted.find("flashlight")
+	var idx_crow := sorted.find("crowbar")
+	var idx_tok := sorted.find("laundry_token")
+	var idx_bat := sorted.find("dry_battery")
+	var idx_used_key := sorted.find("room_101_key")
+	_check(bag.active_page == "items" and idx_torch >= 0 and idx_torch < idx_crow and idx_crow < idx_tok and idx_tok < idx_bat and idx_bat < idx_used_key, "unified items page auto-sorts tools -> puzzle -> supplies -> used keys")
+	var all_gear_slots := true
+	for gid: String in sorted:
+		if bag.find_child("item_" + gid, true, false) == null:
+			all_gear_slots = false
+	_check(all_gear_slots, "every physical item appears together on unified items page")
+
+	# 2. Switch to Page 2 ("docs") via E key & drag crumpled miner_note onto Hotbar slot 3 (index 2)
+	_key(KEY_E)
+	_check(bag.active_page == "docs", "E key flips cleanly from items page to docs page")
 	var note_slot := bag.find_child("item_note_miner_note", true, false) as BackpackSlot
 	var hb2 := bag.find_child("hotbar_slot_2", true, false) as BackpackSlot
 	var hb3 := bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
-	_check(note_slot != null and hb2 != null and hb3 != null, "notes tab item and hotbar drop slots ready")
+	_check(note_slot != null and hb2 != null and hb3 != null, "docs page paper item and hotbar drop slots ready")
 	if note_slot and hb2:
 		var npay: Variant = note_slot._get_drag_data(Vector2.ZERO)
-		_check(hb2._can_drop_data(Vector2.ZERO, npay), "hotbar slot accepts dragged paper note")
+		_check(hb2._can_drop_data(Vector2.ZERO, npay), "hotbar slot accepts dragged paper note from docs page")
 		hb2._drop_data(Vector2.ZERO, npay)
 		_check(inv.hotbar[2] == "note_miner_note", "paper note bound to hotbar slot 3 via drag-and-drop")
+
 	# 3. Swap Hotbar slot 3 -> Hotbar slot 4 via drag-and-drop
 	hb2 = bag.find_child("hotbar_slot_2", true, false) as BackpackSlot
 	hb3 = bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
@@ -454,24 +487,31 @@ func _test_backpack_dnd_and_notes() -> void:
 		_check(hb3._can_drop_data(Vector2.ZERO, hpay), "hotbar slot accepts swap from another hotbar slot")
 		hb3._drop_data(Vector2.ZERO, hpay)
 		_check(inv.hotbar[3] == "note_miner_note" and inv.hotbar[2] == "", "dragging between hotbar slots swaps bindings")
-	# 4. Open note directly from Hotbar slot 4 during play mode, then press 4 again to close!
+
+	# 4. Open note directly from Hotbar slot 4 during play mode, then press J to jump into docs page!
 	g.set_mode("play")
 	g.hotbar_select(3)
 	_check(g.mode == "document" and g.doc_sheet_only and g.active_doc_id == "miner_note", "pressing hotbar note opens tactile single-sheet paper")
 	_key(KEY_4)
 	_check(g.mode == "play", "pressing same hotbar key puts paper note back down")
-	# 5. Drag Hotbar slot 4 back onto grid to unbind cleanly
-	g.set_mode("inventory")
+	g.hotbar_select(3)
+	_key(KEY_J)
 	bag = g.hud.backpack_view
-	bag.active_tab = "notes"
-	bag._render()
+	_check(g.mode == "inventory" and bag.active_page == "docs" and bag.selected_doc_id == "miner_note", "pressing J from single paper opens Backpack directly on docs page")
+
+	# 5. Drag Hotbar slot 4 back onto doc list slot to unbind cleanly, then press I to switch to items page
 	hb3 = bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
-	var any_grid := bag.find_child("grid_slot_10", true, false) as BackpackSlot
-	if hb3 and any_grid:
+	note_slot = bag.find_child("item_note_miner_note", true, false) as BackpackSlot
+	if hb3 and note_slot:
 		var upay: Variant = hb3._get_drag_data(Vector2.ZERO)
-		_check(any_grid._can_drop_data(Vector2.ZERO, upay), "grid accepts dragged hotbar item to unbind")
-		any_grid._drop_data(Vector2.ZERO, upay)
-		_check(inv.hotbar[3] == "", "dragging hotbar item back to grid unbinds it")
+		_check(note_slot._can_drop_data(Vector2.ZERO, upay), "doc list accepts dragged hotbar item to unbind")
+		note_slot._drop_data(Vector2.ZERO, upay)
+		_check(inv.hotbar[3] == "", "dragging hotbar item back to doc list unbinds it")
+	_key(KEY_I)
+	_check(g.mode == "inventory" and bag.active_page == "items", "pressing I on docs page switches to items page")
+	_key(KEY_I)
+	_check(g.mode == "play", "pressing I again on items page closes backpack")
+	g.open_inventory_at("items")
 
 func _test_hand() -> void:
 	var inv: InventorySystem = g.state.inventory
@@ -603,6 +643,14 @@ func _capture_frames(dir: String) -> void:
 	g.hud.play_hud.hotbar_activity = 0.0
 	await _scene(dir, "hud_player_mode", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
 
+	# 2b. Pick up the reception desk ledger -> visually verify it disappears from the desk!
+	var ledger_prop := _find_interactable("doc_motel_ledger")
+	if ledger_prop != null:
+		ledger_prop.interact(g)
+	g.set_mode("play")
+	g.hud.toast_time = 0.0
+	await _scene(dir, "desk_after_ledger_pickup", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
+
 	# 3. Developer Mode (exact same spot -> shows zone plaque, live coords/UID, [I]/[J], [E] prompt, hotbar!)
 	g.state.settings["dev_mode"] = true
 	g.hud.refresh_play_style()
@@ -624,25 +672,21 @@ func _capture_frames(dir: String) -> void:
 	g.hud.flash_hotbar(0)
 	await _scene(dir, "hud_dev_mode", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
 
-	# 4. Semi-transparent Backpack Tools Tab (with flashlight dragged into slot 6 + note on Hotbar 5!)
-	g.state.collect_document("motel_ledger", "旅馆登记簿", "前台柜面", "1988 年 10 月 17 日　秋夜\n20:03　103　未签字，拒绝交出手表。\n21:17　101　玛莎·韦尔，已签字。\n21:40　204　拒签，已移交处理。", "ledger")
+	# 4. Simplified 2-Page Backpack — Page 1 ("物品": all gear unified & auto-sorted + note bound on Hotbar 5!)
 	g.state.collect_document("room101_letter", "桌上的折信", "101 室", "亲爱的妹妹：\n\n别再劝我走了。明早矿务局就会把停工通知钉到门口。可今晚，乔还穿着刚领的工服，拿第一笔工资给我买了双新鞋。\n\n如果你后来找来这里……请别叫醒我们。", "neat")
 	g.state.collect_document("miner_note", "揉皱的工资单", "102 室", "连续七天，他们发给我一模一样的工资条，连折痕都在同一道印子上。第八次我没伸手，门外就来了穿深灰外套的人。\n\n我把那张合影扯成了两半。", "crumpled")
 	g.state.collect_document("gate_procedure", "值班交接单", "经理室", "北面道闸的钥匙锁在墙角绿铁柜里。密码没改，还是前台挂钟停摆的那一刻。", "stained")
-	g.state.inventory.move_grid_item("tools", 0, 6)
 	g.state.inventory.bind_hotbar(4, "note_miner_note")
 	g.state.settings["dev_mode"] = false
 	g.hud.refresh_play_style()
-	g.set_mode("inventory")
+	g.open_inventory_at("items", "crowbar")
 	await _frames(4)
-	await _snap(dir, "ui_backpack_glass_tools")
+	await _snap(dir, "ui_backpack_items")
 
-	# 5. Semi-transparent Backpack Notes Tab (crumpled, stained, neat, ledger 32x32 paper icons!)
-	g.hud.backpack_view.active_tab = "notes"
-	g.hud.backpack_view.selected_id = "note_miner_note"
-	g.hud.backpack_view._render()
+	# 5. Simplified 2-Page Backpack — Page 2 ("档案资料": left paper list + right weathered paper sheet + Hotbar!)
+	g.open_inventory_at("docs", "note_miner_note")
 	await _frames(4)
-	await _snap(dir, "ui_backpack_glass_notes")
+	await _snap(dir, "ui_backpack_docs")
 
 	# 6. Tactile single-sheet CRUMPLED stained paper (opened via Hotbar slot 5!)
 	g.set_mode("play")
@@ -659,11 +703,6 @@ func _capture_frames(dir: String) -> void:
 	g.open_document("motel_ledger", true)
 	await _frames(5)
 	await _snap(dir, "paper_ledger_sheet")
-
-	# 9. Full semi-transparent Archive Browser ([J])
-	g.open_document("gate_procedure", false)
-	await _frames(5)
-	await _snap(dir, "paper_archive_browser")
 
 	# 10. Desk lamp angle stability test in Room 102 (looking straight at lamp vs looking obliquely away)
 	g.set_mode("play")

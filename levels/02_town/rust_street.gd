@@ -136,6 +136,7 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	memo.position = Vector3(-9.3, 1.07, 4.8)
 	add_child(memo)
 	PropsKit.note(self, memo, "crumpled")
+	memo.sync_state(game)
 	memo.bind_to(self)
 
 	# Supplies: a single dry battery at the end of the chrome sink counter
@@ -284,14 +285,15 @@ func _build_b1_underground_red_tunnel() -> void:
 	notice.doc_meta = "地下通道"
 	notice.doc_body = "【致全体留守镇民与维护班组】\n\n外界矿价崩盘与大裁员已不可逆转，但黑珀镇不会死去。\n凡自愿签署《秋祭永驻协议》者，均由三号洗煤厂统一注浆封存。\n若发现任何试图拆解封层、散发悲观言论之次品，维护员有权立即以铁器镇压并送回深井。"
 	notice.paper_style = "stained"
-	notice.prompt_text = "看墙上贴着的通告"
-	notice.fixed_fixture = true
+	notice.prompt_text = "撕下墙上的通告"
+	notice.fixed_fixture = false
 	notice.position = Vector3(10.35, 1.55, 0.2)
 	add_child(notice)
 	var page := PropsKit.mount(notice,Vector3.ZERO)
 	page.rotation.z = PI/2
 	page.scale = Vector3(1.75,1,1.05)
 	PropsKit.note(self, page)
+	notice.sync_state(game)
 	notice.bind_to(self)
 
 func get_audio_profile() -> Dictionary:

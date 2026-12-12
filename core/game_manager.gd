@@ -484,39 +484,44 @@ func _input(event: InputEvent) -> void:
 				KEY_E:
 					use_focused()
 				KEY_I, KEY_TAB:
-					set_mode("inventory")
+					open_inventory_at("items")
 				KEY_J:
 					active_doc_id = state.documents[-1] if not state.documents.is_empty() else ""
-					doc_sheet_only = false
-					set_mode("document")
+					open_inventory_at("docs")
 				KEY_ESCAPE:
 					persist()
 					set_mode("pause")
 				_:
 					return
 		"inventory":
-			if code in [KEY_I, KEY_TAB, KEY_ESCAPE]:
+			if code == KEY_ESCAPE:
 				if not hud.inventory_cancel():
 					set_mode("play")
+			elif code in [KEY_I, KEY_TAB]:
+				if is_instance_valid(hud.backpack_view) and hud.backpack_view.active_page == "docs":
+					hud.backpack_view.active_page = "items"
+					hud.backpack_view._render()
+				elif not hud.inventory_cancel():
+					set_mode("play")
 			elif code == KEY_J:
-				doc_sheet_only = false
-				set_mode("document")
+				if is_instance_valid(hud.backpack_view) and hud.backpack_view.active_page == "items":
+					hud.backpack_view.active_page = "docs"
+					hud.backpack_view.combine_source = ""
+					hud.backpack_view._render()
+				else:
+					set_mode("play")
 			elif not hud.handle_inventory_key(code):
 				return
 		"document":
 			if code in [KEY_ESCAPE, KEY_E]:
 				set_mode("play")
 			elif code == KEY_J:
-				if doc_sheet_only:
-					doc_sheet_only = false
-					set_mode("document")
-				else:
-					set_mode("play")
-			elif code in [KEY_I, KEY_TAB]:
 				if active_doc_id != "":
-					open_inventory_at("notes", InventorySystem.note_item_id(active_doc_id))
+					open_inventory_at("docs", InventorySystem.note_item_id(active_doc_id))
 				else:
-					set_mode("inventory")
+					open_inventory_at("docs")
+			elif code in [KEY_I, KEY_TAB]:
+				open_inventory_at("items")
 			elif code >= KEY_1 and code <= KEY_5:
 				var slot := int(code - KEY_1)
 				var hid: String = state.inventory.hotbar[slot]

@@ -1,20 +1,23 @@
 extends Control
 class_name BackpackMenu
-## Semi-transparent smoked-glass 6-tab survival-horror backpack with crisp 32x32
-## pixel icon grid, full drag-and-drop rearrangement + hotbar binding, front/back
-## inspection, tactile paper-note opening, and item combination.
+## Streamlined 2-page semi-transparent smoked-glass pixel backpack:
+## - Page 1 ("items"): All physical gear together, automatically sorted (tools -> keys -> puzzle -> supplies -> evidence -> used keys),
+##   with 1-click actions, drag-to-combine, and drag-to-hotbar.
+## - Page 2 ("docs"): All collected paper notes/documents on the left with their physical paper icons,
+##   rendered immediately on weathered tactile pixel paper on the right, also draggable onto hotbar [1-5].
 
-const PAPER_TAG := {
-	"crumpled": "褶皱沾污",
-	"stained": "泛黄折痕",
-	"neat": "保存整洁",
-	"ledger": "硬皮登记",
+const PAPER_LABELS := {
+	"crumpled": "褶皱沾污的纸条",
+	"stained": "泛黄折痕旧纸",
+	"neat": "保存整洁的纸页",
+	"ledger": "硬皮登记簿内页",
 }
 
 var game
 var ui
-var active_tab := "tools"
+var active_page := "items" # "items" or "docs"
 var selected_id := ""
+var selected_doc_id := ""
 var showing_back := false
 var combine_source := ""
 var first_focus: Button = null
@@ -26,12 +29,24 @@ func build(owner_game, owner_ui) -> Control:
 	game = owner_game
 	ui = owner_ui
 	first_focus = null
-	if game.pending_bag_tab != "" and InventorySystem.TABS.has(game.pending_bag_tab):
-		active_tab = game.pending_bag_tab
+	if game.pending_bag_tab in ["items", "docs"]:
+		active_page = game.pending_bag_tab
+		game.pending_bag_tab = ""
+	elif game.pending_bag_tab == "notes":
+		active_page = "docs"
+		game.pending_bag_tab = ""
+	elif game.pending_bag_tab != "":
+		active_page = "items"
 		game.pending_bag_tab = ""
 	if game.pending_bag_item != "":
-		selected_id = game.pending_bag_item
+		var pid: String = game.pending_bag_item
 		game.pending_bag_item = ""
+		if pid.begins_with("note_"):
+			active_page = "docs"
+			selected_doc_id = pid.substr(5)
+		else:
+			active_page = "items"
+			selected_id = pid
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -45,15 +60,24 @@ func _render() -> void:
 	first_focus = null
 
 	var inv: InventorySystem = game.state.inventory
-	var grid_slots := inv.grid_slots_for(active_tab)
-	var tab_items := inv.items_in_tab(active_tab)
-	if not tab_items.has(selected_id):
-		selected_id = tab_items[0] if not tab_items.is_empty() else ""
+	var gear_items := inv.sorted_gear_items()
+	var docs: Array[String] = game.state.documents
+
+	if not gear_items.has(selected_id):
+		selected_id = gear_items[0] if not gear_items.is_empty() else ""
 		showing_back = false
 	if combine_source != "" and not inv.has_item(combine_source):
 		combine_source = ""
+	if not docs.is_empty():
+		if not docs.has(selected_doc_id):
+			selected_doc_id = game.active_doc_id if docs.has(game.active_doc_id) else docs[-1]
+		if active_page == "docs":
+			game.active_doc_id = selected_doc_id
+			game.state.mark_document_read(selected_doc_id)
+	else:
+		selected_doc_id = ""
 
-	# Soft translucent dim so the live 3D room gently shows behind the backpack
+	# Soft translucent dim so the live 3D room gently breathes behind the backpack
 	var shade := ColorRect.new()
 	shade.color = Color(0.015, 0.016, 0.02, 0.30)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -64,7 +88,7 @@ func _render() -> void:
 	add_child(center)
 
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(564, 328)
+	frame.custom_minimum_size = Vector2(564, 326)
 	frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel_glass", Vector2(10, 8)))
 	center.add_child(frame)
 
@@ -72,22 +96,35 @@ func _render() -> void:
 	root_col.add_theme_constant_override("separation", 6)
 	frame.add_child(root_col)
 
-	# ---- Top Case Navigation Header ----
+	# ---- Top Bar: Only 2 Clean Pages (物品 | 档案资料) ----
 	var top := HBoxContainer.new()
 	top.add_theme_constant_override("separation", 6)
 	root_col.add_child(top)
 
 	var dev: bool = game.is_dev_mode()
-	var btn_bag := _mk_btn("携行箱 [I]" if dev else "携行箱", func(): pass, "tab_glass", true, Vector2(8, 3))
-	top.add_child(btn_bag)
+	var items_cap := ("物品(%d) [I]" if dev else "物品(%d)") % gear_items.size()
+	var btn_items := _mk_btn(items_cap, func():
+		if active_page != "items":
+			ui.play_ui_sfx("tick")
+			active_page = "items"
+			showing_back = false
+			_render()
+	, "tab_glass", active_page == "items", Vector2(10, 3))
+	btn_items.name = "page_items"
+	top.add_child(btn_items)
+
 	var unread: int = game.state.unread_document_count()
-	var doc_title := ("纸条档案 [J]" if dev else "纸条总览") + ((" (%d新)" % unread) if unread > 0 else "")
-	var btn_doc := _mk_btn(doc_title, func():
-		ui.play_ui_sfx("click")
-		game.doc_sheet_only = false
-		game.set_mode("document")
-	, "tab_glass", false, Vector2(8, 3))
-	top.add_child(btn_doc)
+	var doc_base := ("档案资料(%d) [J]" if dev else "档案资料(%d)") % docs.size()
+	var doc_cap := doc_base + ((" · %d新" % unread) if unread > 0 else "")
+	var btn_docs := _mk_btn(doc_cap, func():
+		if active_page != "docs":
+			ui.play_ui_sfx("page")
+			active_page = "docs"
+			combine_source = ""
+			_render()
+	, "tab_glass", active_page == "docs", Vector2(10, 3))
+	btn_docs.name = "page_docs"
+	top.add_child(btn_docs)
 
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -95,8 +132,7 @@ func _render() -> void:
 
 	var ev_cnt: int = inv.count_truth_evidence()
 	var stat_txt := ("证物 %d/3  |  电量 %d%%" % [ev_cnt, int(round(game.state.torch_charge))]) if dev else ("电量 %d%%" % int(round(game.state.torch_charge)))
-	var stat := PixelTheme.lbl(stat_txt, 12, PixelTheme.AMBER)
-	top.add_child(stat)
+	top.add_child(PixelTheme.lbl(stat_txt, 12, PixelTheme.AMBER))
 
 	var btn_close := _mk_btn("返回 [Esc]" if dev else "返回", func():
 		ui.play_ui_sfx("click")
@@ -106,33 +142,15 @@ func _render() -> void:
 
 	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
 
-	# ---- 6 Category Tabs (工具 / 解谜 / 钥匙 / 纸条 / 补给 / 证物) ----
-	var tabs_row := HBoxContainer.new()
-	tabs_row.add_theme_constant_override("separation", 4)
-	root_col.add_child(tabs_row)
-
-	for tab_id in InventorySystem.TABS:
-		var list := inv.items_in_tab(tab_id)
-		var caption := "%s(%d)" % [InventorySystem.TAB_NAMES[tab_id], list.size()]
-		var is_on: bool = (tab_id == active_tab)
-		var tb := _mk_btn(caption, func():
-			ui.play_ui_sfx("tick")
-			active_tab = tab_id
-			showing_back = false
-			_render()
-		, "tab_glass", is_on, Vector2(5, 3))
-		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tabs_row.add_child(tb)
-
-	# Combine Mode Banner
-	if combine_source != "":
+	# Combine Mode Banner (Page 1 only)
+	if active_page == "items" and combine_source != "":
 		var src_name := inv.display_name(combine_source)
 		var banner := PanelContainer.new()
 		banner.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on_glass", Vector2(6, 2)))
 		var b_row := HBoxContainer.new()
 		b_row.add_theme_constant_override("separation", 8)
 		banner.add_child(b_row)
-		b_row.add_child(PixelTheme.lbl("组合模式：选择要与「%s」拼合的物品（或直接拖拽重叠）" % src_name, 12, PixelTheme.AMBER_HI))
+		b_row.add_child(PixelTheme.lbl("选择要与「%s」拼合的物品（也可直接拖到一起）" % src_name, 12, PixelTheme.AMBER_HI))
 		var b_sp := Control.new()
 		b_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b_row.add_child(b_sp)
@@ -143,15 +161,40 @@ func _render() -> void:
 		, "button_glass", false, Vector2(5, 1)))
 		root_col.add_child(banner)
 
-	# ---- Main Split: Left Draggable Icon Grid | Right Examine & Actions ----
+	# ---- Page Content ----
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 8)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_col.add_child(split)
 
-	# Left Translucent Moss-Glass Grid Container
+	if active_page == "items":
+		_build_items_page(split, gear_items)
+	else:
+		_build_docs_page(split, docs)
+
+	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
+
+	# ---- Bottom Live 5-Slot Draggable Quickbar (accepts both gear & paper notes!) ----
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", 5)
+	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	root_col.add_child(foot)
+
+	foot.add_child(PixelTheme.lbl("快捷栏：", 12, PixelTheme.SOFT))
+	for s_i in InventorySystem.HOTBAR_SIZE:
+		foot.add_child(_build_hotbar_slot(s_i))
+
+	if dev:
+		foot.add_child(PixelTheme.lbl("拖入快捷栏 · 右键解绑 · Q/E 翻页", 12, PixelTheme.DIM))
+
+	if is_instance_valid(first_focus):
+		first_focus.grab_focus()
+
+# ---------------------------------------------------------------- Page 1: Unified Auto-Sorted Gear
+
+func _build_items_page(split: HBoxContainer, gear_items: Array[String]) -> void:
 	var grid_frame := PanelContainer.new()
-	grid_frame.custom_minimum_size = Vector2(214, 178)
+	grid_frame.custom_minimum_size = Vector2(214, 198)
 	grid_frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss_glass", Vector2(6, 6)))
 	split.add_child(grid_frame)
 
@@ -167,10 +210,11 @@ func _render() -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	grid_scroll.add_child(grid)
 
-	for idx in grid_slots.size():
-		grid.add_child(_build_grid_slot(idx, grid_slots[idx]))
+	var total_cells := maxi(16, ((gear_items.size() + 3) / 4) * 4)
+	for idx in total_cells:
+		var item_id: String = gear_items[idx] if idx < gear_items.size() else ""
+		grid.add_child(_build_gear_slot(idx, item_id))
 
-	# Right Translucent Examine & Actions Panel
 	var right_frame := PanelContainer.new()
 	right_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -182,35 +226,16 @@ func _render() -> void:
 	right_frame.add_child(right_col)
 	_build_examine_pane(right_col)
 
-	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
-
-	# ---- Bottom Live 5-Slot Draggable Quickbar (accepts ANY item & paper notes!) ----
-	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 5)
-	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	root_col.add_child(foot)
-
-	foot.add_child(PixelTheme.lbl("快捷栏：", 12, PixelTheme.SOFT))
-	for s_i in InventorySystem.HOTBAR_SIZE:
-		foot.add_child(_build_hotbar_slot(s_i))
-
-	if dev:
-		var hint := PixelTheme.lbl("拖拽换位/绑栏 · 右键解绑", 12, PixelTheme.DIM)
-		foot.add_child(hint)
-
-	if is_instance_valid(first_focus):
-		first_focus.grab_focus()
-
-func _build_grid_slot(idx: int, id: String) -> BackpackSlot:
+func _build_gear_slot(idx: int, id: String) -> BackpackSlot:
 	var inv: InventorySystem = game.state.inventory
 	var btn := BackpackSlot.new()
 	btn.slot_kind = "grid"
-	btn.tab_id = active_tab
+	btn.tab_id = "items"
 	btn.slot_index = idx
 	btn.item_id = id
 	btn.on_drop_cb = _handle_slot_drop
 	btn.name = ("item_" + id) if id != "" else ("grid_slot_%d" % idx)
-	btn.custom_minimum_size = Vector2(46, 40)
+	btn.custom_minimum_size = Vector2(46, 42)
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if id != "" else Control.CURSOR_ARROW
 
@@ -292,123 +317,11 @@ func _build_grid_slot(idx: int, id: String) -> BackpackSlot:
 		first_focus = btn
 	return btn
 
-func _build_hotbar_slot(s_i: int) -> BackpackSlot:
-	var inv: InventorySystem = game.state.inventory
-	var hid: String = inv.hotbar[s_i]
-	var slot_btn := BackpackSlot.new()
-	slot_btn.slot_kind = "hotbar"
-	slot_btn.slot_index = s_i
-	slot_btn.item_id = hid
-	slot_btn.name = "hotbar_slot_%d" % s_i
-	slot_btn.on_drop_cb = _handle_slot_drop
-	slot_btn.on_right_click_cb = _handle_hotbar_right_click
-	slot_btn.custom_minimum_size = Vector2(54, 36)
-	var is_sel_bound: bool = (selected_id != "" and hid == selected_id)
-	PixelTheme.style_button(slot_btn, "button_glass", 12, is_sel_bound, Vector2(3, 1))
-
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 2)
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	slot_btn.add_child(row)
-	row.add_child(PixelTheme.lbl(str(s_i + 1), 12, PixelTheme.AMBER_HI if is_sel_bound else PixelTheme.DIM))
-	if hid != "":
-		var hdef := inv.get_def(hid)
-		var htex := PixelIcons.get_icon(str(hdef.get("icon", "unknown")), inv.is_used(hid))
-		slot_btn.icon_tex = htex
-		row.add_child(PixelTheme.icon_rect(htex, Vector2(32, 32)))
-	else:
-		row.add_child(PixelTheme.lbl("--", 12, PixelTheme.DIM))
-
-	slot_btn.pressed.connect(func():
-		if selected_id != "":
-			inv.bind_hotbar(s_i, selected_id)
-			ui.play_ui_sfx("click")
-			game.hud.mark_hotbar_dirty()
-			game.persist()
-			_render()
-	)
-	if is_sel_bound:
-		PixelMotion.glint(slot_btn)
-	return slot_btn
-
-func _handle_slot_drop(data: Dictionary, target: BackpackSlot) -> void:
-	var inv: InventorySystem = game.state.inventory
-	var src_kind := str(data.get("kind", ""))
-	var src_idx := int(data.get("idx", -1))
-	var src_id := str(data.get("id", ""))
-	if src_id == "":
-		return
-
-	if target.slot_kind == "grid":
-		if src_kind == "hotbar":
-			inv.unbind_hotbar_slot(src_idx)
-			ui.play_ui_sfx("tick")
-			game.hud.mark_hotbar_dirty()
-			game.persist()
-			_render()
-			return
-		if src_kind == "grid" and str(data.get("tab", "")) == target.tab_id:
-			var res := inv.move_grid_item(target.tab_id, src_idx, target.slot_index)
-			if res == "moved":
-				ui.play_ui_sfx("tick")
-				selected_id = src_id
-				game.persist()
-				_render()
-			elif res.begins_with("combine:"):
-				var dst_id := res.substr(8)
-				_try_combine_pair(src_id, dst_id, target.slot_index)
-	elif target.slot_kind == "hotbar":
-		if src_kind == "grid":
-			inv.bind_hotbar(target.slot_index, src_id)
-			selected_id = src_id
-			ui.play_ui_sfx("click")
-			game.hud.mark_hotbar_dirty()
-			game.persist()
-			_render()
-		elif src_kind == "hotbar" and src_idx != target.slot_index:
-			inv.swap_hotbar(src_idx, target.slot_index)
-			ui.play_ui_sfx("tick")
-			game.hud.mark_hotbar_dirty()
-			game.persist()
-			_render()
-
-func _handle_hotbar_right_click(target: BackpackSlot) -> void:
-	var inv: InventorySystem = game.state.inventory
-	inv.unbind_hotbar_slot(target.slot_index)
-	ui.play_ui_sfx("tick")
-	game.hud.mark_hotbar_dirty()
-	game.persist()
-	_render()
-
-func _try_combine_pair(src: String, dst: String, dest_cell := -1) -> void:
-	var inv: InventorySystem = game.state.inventory
-	combine_source = ""
-	var recipe := inv.find_recipe(src, dst)
-	if game.combine_items(src, dst):
-		var res_id := str(recipe.result)
-		if dest_cell >= 0:
-			var tab := inv.tab_of(res_id)
-			var slots := inv.grid_slots_for(tab)
-			var cur := slots.find(res_id)
-			if cur >= 0 and cur != dest_cell and dest_cell < slots.size():
-				inv.move_grid_item(tab, cur, dest_cell)
-		selected_id = res_id
-		showing_back = false
-		_render()
-		_merge(src, dst)
-	else:
-		_render()
-		PixelMotion.shake(self)
-
 func _build_examine_pane(parent: VBoxContainer) -> void:
 	var inv: InventorySystem = game.state.inventory
 	if selected_id == "":
-		var empty_lbl := PixelTheme.para(parent, "〔%s〕里空着。" % InventorySystem.TAB_NAMES.get(active_tab, ""), 12, PixelTheme.SOFT)
+		var empty_lbl := PixelTheme.para(parent, "随身包里空着。", 12, PixelTheme.SOFT)
 		empty_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		if active_tab == "evidence" and game.is_dev_mode():
-			PixelTheme.para(parent, "折返前期区域，用后期工具打开被黑珀与铁链封锁的地点，找回全部 3 件真实异议证物。", 12, PixelTheme.DIM)
 		return
 
 	var def := inv.get_def(selected_id)
@@ -416,7 +329,6 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	head.add_theme_constant_override("separation", 8)
 	parent.add_child(head)
 
-	# Exact 2x crisp pixel magnifier box (64x64 from 32x32 native icon inside 72x72 glass frame!)
 	var stage := PanelContainer.new()
 	stage.custom_minimum_size = Vector2(72, 72)
 	stage.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss_glass", Vector2(4, 4)))
@@ -439,22 +351,20 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	head.add_child(meta_col)
 
 	var dev_m: bool = game.is_dev_mode()
-	var code_txt := ("%s  //  %s" % [InventorySystem.TAB_CODES.get(active_tab, "ITEM"), str(def.get("source", ""))]) if dev_m else str(def.get("source", ""))
-	if code_txt != "":
-		meta_col.add_child(PixelTheme.lbl(code_txt, 12, PixelTheme.BRASS))
+	var cat_name := str(InventorySystem.TAB_NAMES.get(inv.tab_of(selected_id), "物品"))
+	var src_txt := str(def.get("source", ""))
+	var kicker := ("%s · %s" % [cat_name, src_txt]) if src_txt != "" else cat_name
+	meta_col.add_child(PixelTheme.lbl(kicker, 12, PixelTheme.BRASS))
 	meta_col.add_child(PixelTheme.lbl(inv.display_name(selected_id), 12, PixelTheme.AMBER_HI))
 
 	var tags := ""
 	var hslot: int = inv.hotbar.find(selected_id)
 	if hslot >= 0:
 		tags += "[快捷栏 %d] " % (hslot + 1)
-	var pstyle := str(def.get("paper_style", ""))
-	if pstyle != "" and PAPER_TAG.has(pstyle):
-		tags += "[%s] " % str(PAPER_TAG[pstyle])
 	if inv.is_used(selected_id):
 		tags += "[已用过] "
 	if dev_m and bool(def.get("truth_evidence", false)):
-		tags += "[关键真相证物] "
+		tags += "[真相证物] "
 	if bool(inv.examined.get(selected_id, false)):
 		tags += "[已翻看] "
 	if tags != "":
@@ -462,7 +372,6 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 
 	PixelTheme.hrule(parent, PixelTheme.BRASS_DK, 1)
 
-	# Description / Back-Inscription Toggle Box
 	var body_scroll := ScrollContainer.new()
 	body_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	PixelTheme.style_scroll(body_scroll, false)
@@ -475,31 +384,24 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 
 	var back_txt := str(def.get("back", ""))
 	if showing_back and back_txt != "":
-		body_box.add_child(PixelTheme.lbl("▸ 背面检视 / 隐藏刻字", 12, PixelTheme.AMBER))
+		body_box.add_child(PixelTheme.lbl("▸ 背面检视", 12, PixelTheme.AMBER))
 		PixelTheme.para(body_box, back_txt, 12, PixelTheme.PAPER)
 	else:
 		PixelTheme.para(body_box, str(def.get("desc", "")), 12, PixelTheme.INK)
 
-	# Action buttons row
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 4)
 	parent.add_child(actions)
 
-	var doc_id := str(def.get("doc_id", ""))
 	var hand_id := str(def.get("hand_id", ""))
-	if doc_id != "":
-		actions.add_child(_mk_btn("展开纸张", func():
-			ui.play_ui_sfx("page")
-			game.open_document(doc_id, true)
-		, "button_glass", true, Vector2(7, 3)))
-	elif hand_id != "":
+	if hand_id != "":
 		var equipped: bool = (game.player.status == hand_id)
-		actions.add_child(_mk_btn("收起工具" if equipped else "手持装备", func():
+		actions.add_child(_mk_btn("收起" if equipped else "手持装备", func():
 			game.equip_hand("empty" if equipped else hand_id, true)
 			game.set_mode("play")
 		, "button_glass", not equipped, Vector2(7, 3)))
 	elif str(def.get("use", "")) != "" or selected_id == "flashlight":
-		actions.add_child(_mk_btn("开关手电" if selected_id == "flashlight" else "使用物品", func():
+		actions.add_child(_mk_btn("开关手电" if selected_id == "flashlight" else "使用", func():
 			game.use_item(selected_id)
 			_render()
 		, "button_glass", true, Vector2(7, 3)))
@@ -514,7 +416,7 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 			_render()
 		, "button_glass", showing_back, Vector2(7, 3)))
 
-	if active_tab == "puzzle" or _has_recipe(selected_id):
+	if _has_recipe(selected_id):
 		var combining_this: bool = (combine_source == selected_id)
 		actions.add_child(_mk_btn("取消组合" if combining_this else "组合", func():
 			combine_source = "" if combining_this else selected_id
@@ -530,6 +432,244 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 			game.persist()
 			_render()
 		, "button_glass", false, Vector2(6, 3)))
+
+# ---------------------------------------------------------------- Page 2: Collected Documents & Paper Sheets
+
+func _build_docs_page(split: HBoxContainer, docs: Array[String]) -> void:
+	var inv: InventorySystem = game.state.inventory
+	var idx_panel := PanelContainer.new()
+	idx_panel.custom_minimum_size = Vector2(188, 198)
+	idx_panel.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss_glass", Vector2(5, 5)))
+	split.add_child(idx_panel)
+
+	var idx_scroll := ScrollContainer.new()
+	idx_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	idx_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PixelTheme.style_scroll(idx_scroll, false)
+	idx_panel.add_child(idx_scroll)
+
+	var idx_col := VBoxContainer.new()
+	idx_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	idx_col.add_theme_constant_override("separation", 4)
+	idx_scroll.add_child(idx_col)
+
+	var right_col := VBoxContainer.new()
+	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right_col.add_theme_constant_override("separation", 4)
+	split.add_child(right_col)
+
+	var active_rec: Dictionary = game.state.get_document(selected_doc_id) if selected_doc_id != "" else {}
+	var active_style := str(active_rec.get("paper_style", "stained"))
+
+	var paper_panel := PanelContainer.new()
+	paper_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	paper_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	paper_panel.add_theme_stylebox_override("panel", PixelTheme.paper_sheet(active_style, Vector2(14, 10)))
+	right_col.add_child(paper_panel)
+
+	var paper_scroll := ScrollContainer.new()
+	paper_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	paper_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	PixelTheme.style_scroll(paper_scroll, true)
+	paper_panel.add_child(paper_scroll)
+
+	var paper_pad := MarginContainer.new()
+	paper_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	paper_pad.add_theme_constant_override("margin_right", 6)
+	paper_scroll.add_child(paper_pad)
+	PixelMotion.enter(paper_scroll, Vector2(4, 0), 0.14)
+
+	var paper_col := VBoxContainer.new()
+	paper_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	paper_col.add_theme_constant_override("separation", 5)
+	paper_pad.add_child(paper_col)
+
+	if docs.is_empty():
+		PixelTheme.para(idx_col, "还没有收存纸条或资料。", 12, PixelTheme.DIM)
+		PixelTheme.para(paper_col, "拾取桌上的字条、信件或登记簿后，都会收存到这里；也可以直接拖进下方快捷栏随时翻看。", 12, PixelTheme.PAPER_INK, false)
+		return
+
+	for i in docs.size():
+		var d_id: String = docs[i]
+		var rec: Dictionary = game.state.get_document(d_id)
+		var pstyle := str(rec.get("paper_style", "stained"))
+		var nid := InventorySystem.note_item_id(d_id)
+		var tex := PixelIcons.get_icon("note_" + pstyle)
+		var is_cur: bool = (d_id == selected_doc_id)
+		var unread: bool = not game.state.is_document_read(d_id)
+		var hslot: int = inv.hotbar.find(nid)
+
+		var b := BackpackSlot.new()
+		b.slot_kind = "doc"
+		b.tab_id = "docs"
+		b.slot_index = i
+		b.item_id = nid
+		b.icon_tex = tex
+		b.on_drop_cb = _handle_slot_drop
+		b.name = "item_" + nid
+		var prefix := "[新]" if unread else (("[%d]" % (hslot + 1)) if hslot >= 0 else "")
+		b.text = (prefix + " " if prefix != "" else "") + str(rec.get("title", d_id))
+		b.icon = tex
+		b.expand_icon = true
+		b.custom_minimum_size.y = 26
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		PixelTheme.style_button(b, "button_glass", 12, is_cur, Vector2(5, 3))
+		b.pressed.connect(func():
+			ui.play_ui_sfx("page")
+			selected_doc_id = d_id
+			game.active_doc_id = d_id
+			_render()
+		)
+		idx_col.add_child(b)
+		if is_cur and first_focus == null:
+			first_focus = b
+
+	# Render active document directly on its physical crumpled/stained/neat/ledger paper!
+	var title_col := Color("1f140c") if active_style != "crumpled" else Color("2a1a10")
+	var t_lbl := PixelTheme.lbl(str(active_rec.get("title", "")), 12, title_col, false)
+	t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	paper_col.add_child(t_lbl)
+	var rule_col := Color("8c2d25") if active_style == "ledger" else Color("8a7a5c")
+	PixelTheme.hrule(paper_col, rule_col, 1)
+	var ink_col := Color("2e2116") if active_style == "crumpled" else (Color("241c14") if active_style == "neat" else PixelTheme.PAPER_INK)
+	PixelTheme.para(paper_col, str(active_rec.get("body", "")), 12, ink_col, false)
+
+	# Compact bar beneath the paper sheet
+	var doc_bar := HBoxContainer.new()
+	doc_bar.add_theme_constant_override("separation", 6)
+	right_col.add_child(doc_bar)
+	var cond_lbl := PixelTheme.lbl(str(PAPER_LABELS.get(active_style, "纸条")), 12, PixelTheme.SOFT)
+	cond_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	doc_bar.add_child(cond_lbl)
+
+	var active_nid := InventorySystem.note_item_id(selected_doc_id)
+	if inv.hotbar.find(active_nid) >= 0:
+		doc_bar.add_child(_mk_btn("移出快捷栏", func():
+			inv.unbind_hotbar(active_nid)
+			ui.play_ui_sfx("tick")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+		, "button_glass", false, Vector2(6, 2)))
+	doc_bar.add_child(_mk_btn("单独举起", func():
+		ui.play_ui_sfx("page")
+		game.open_document(selected_doc_id, true)
+	, "button_glass", false, Vector2(6, 2)))
+
+# ---------------------------------------------------------------- Shared Hotbar & Drag-and-Drop
+
+func _current_bindable_id() -> String:
+	if active_page == "items":
+		return selected_id
+	if selected_doc_id != "":
+		return InventorySystem.note_item_id(selected_doc_id)
+	return ""
+
+func _build_hotbar_slot(s_i: int) -> BackpackSlot:
+	var inv: InventorySystem = game.state.inventory
+	var hid: String = inv.hotbar[s_i]
+	var cur_id := _current_bindable_id()
+	var slot_btn := BackpackSlot.new()
+	slot_btn.slot_kind = "hotbar"
+	slot_btn.slot_index = s_i
+	slot_btn.item_id = hid
+	slot_btn.name = "hotbar_slot_%d" % s_i
+	slot_btn.on_drop_cb = _handle_slot_drop
+	slot_btn.on_right_click_cb = _handle_hotbar_right_click
+	slot_btn.custom_minimum_size = Vector2(54, 36)
+	var is_sel_bound: bool = (cur_id != "" and hid == cur_id)
+	PixelTheme.style_button(slot_btn, "button_glass", 12, is_sel_bound, Vector2(3, 1))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_btn.add_child(row)
+	row.add_child(PixelTheme.lbl(str(s_i + 1), 12, PixelTheme.AMBER_HI if is_sel_bound else PixelTheme.DIM))
+	if hid != "":
+		var hdef := inv.get_def(hid)
+		var htex := PixelIcons.get_icon(str(hdef.get("icon", "unknown")), inv.is_used(hid))
+		slot_btn.icon_tex = htex
+		row.add_child(PixelTheme.icon_rect(htex, Vector2(32, 32)))
+	else:
+		row.add_child(PixelTheme.lbl("--", 12, PixelTheme.DIM))
+
+	slot_btn.pressed.connect(func():
+		var target_id := _current_bindable_id()
+		if target_id != "":
+			inv.bind_hotbar(s_i, target_id)
+			ui.play_ui_sfx("click")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+	)
+	if is_sel_bound:
+		PixelMotion.glint(slot_btn)
+	return slot_btn
+
+func _handle_slot_drop(data: Dictionary, target: BackpackSlot) -> void:
+	var inv: InventorySystem = game.state.inventory
+	var src_kind := str(data.get("kind", ""))
+	var src_idx := int(data.get("idx", -1))
+	var src_id := str(data.get("id", ""))
+	if src_id == "":
+		return
+
+	if target.slot_kind in ["grid", "doc"]:
+		if src_kind == "hotbar":
+			inv.unbind_hotbar_slot(src_idx)
+			ui.play_ui_sfx("tick")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+			return
+		if target.slot_kind == "grid" and src_kind == "grid" and target.item_id != "" and target.item_id != src_id:
+			if not inv.find_recipe(src_id, target.item_id).is_empty():
+				_try_combine_pair(src_id, target.item_id)
+			else:
+				ui.play_ui_sfx("tick")
+				PixelMotion.shake(self)
+	elif target.slot_kind == "hotbar":
+		if src_kind in ["grid", "doc"]:
+			inv.bind_hotbar(target.slot_index, src_id)
+			if src_kind == "grid":
+				selected_id = src_id
+			elif src_id.begins_with("note_"):
+				selected_doc_id = src_id.substr(5)
+			ui.play_ui_sfx("click")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+		elif src_kind == "hotbar" and src_idx != target.slot_index:
+			inv.swap_hotbar(src_idx, target.slot_index)
+			ui.play_ui_sfx("tick")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+
+func _handle_hotbar_right_click(target: BackpackSlot) -> void:
+	var inv: InventorySystem = game.state.inventory
+	inv.unbind_hotbar_slot(target.slot_index)
+	ui.play_ui_sfx("tick")
+	game.hud.mark_hotbar_dirty()
+	game.persist()
+	_render()
+
+func _try_combine_pair(src: String, dst: String) -> void:
+	var inv: InventorySystem = game.state.inventory
+	combine_source = ""
+	var recipe := inv.find_recipe(src, dst)
+	if game.combine_items(src, dst):
+		selected_id = str(recipe.result)
+		showing_back = false
+		_render()
+		_merge(src, dst)
+	else:
+		_render()
+		PixelMotion.shake(self)
 
 func _has_recipe(id: String) -> bool:
 	for r in InventorySystem.RECIPES:
@@ -557,30 +697,40 @@ func cancel_submode() -> bool:
 func handle_key(code: Key) -> bool:
 	var inv: InventorySystem = game.state.inventory
 	match code:
-		KEY_Q, KEY_LEFT:
-			var idx := posmod(InventorySystem.TABS.find(active_tab) - 1, InventorySystem.TABS.size())
-			active_tab = InventorySystem.TABS[idx]
+		KEY_Q, KEY_E, KEY_LEFT, KEY_RIGHT:
+			active_page = "docs" if active_page == "items" else "items"
 			showing_back = false
-			ui.play_ui_sfx("tick")
+			combine_source = ""
+			ui.play_ui_sfx("page" if active_page == "docs" else "tick")
 			_render()
 			return true
-		KEY_E, KEY_RIGHT:
-			var idx := posmod(InventorySystem.TABS.find(active_tab) + 1, InventorySystem.TABS.size())
-			active_tab = InventorySystem.TABS[idx]
-			showing_back = false
-			ui.play_ui_sfx("tick")
-			_render()
-			return true
+		KEY_UP, KEY_W:
+			if active_page == "docs" and game.state.documents.size() > 1:
+				var docs: Array[String] = game.state.documents
+				var idx := docs.find(selected_doc_id)
+				selected_doc_id = docs[posmod(idx - 1, docs.size())]
+				ui.play_ui_sfx("page")
+				_render()
+				return true
+		KEY_DOWN, KEY_S:
+			if active_page == "docs" and game.state.documents.size() > 1:
+				var docs: Array[String] = game.state.documents
+				var idx := docs.find(selected_doc_id)
+				selected_doc_id = docs[posmod(idx + 1, docs.size())]
+				ui.play_ui_sfx("page")
+				_render()
+				return true
 		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
-			if selected_id != "":
-				inv.bind_hotbar(int(code - KEY_1), selected_id)
+			var bid := _current_bindable_id()
+			if bid != "":
+				inv.bind_hotbar(int(code - KEY_1), bid)
 				ui.play_ui_sfx("click")
 				game.hud.mark_hotbar_dirty()
 				game.persist()
 				_render()
 				return true
 		KEY_F:
-			if selected_id != "" and str(inv.get_def(selected_id).get("back", "")) != "":
+			if active_page == "items" and selected_id != "" and str(inv.get_def(selected_id).get("back", "")) != "":
 				showing_back = not showing_back
 				if showing_back:
 					game.examine_item(selected_id)

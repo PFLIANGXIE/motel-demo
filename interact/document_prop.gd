@@ -9,20 +9,25 @@ var paper_style := "stained"
 var set_flag_on_read := ""
 var fixed_fixture := false
 
+func sync_state(game) -> void:
+	if fixed_fixture:
+		return
+	var collected: bool = (doc_id != "" and bool(game.state.documents.has(doc_id))) or (uid != "" and bool(game.state.is_picked(uid)))
+	if collected:
+		enabled = false
+		visible = false
+
 func interact(game) -> void:
-	if not fixed_fixture and not has_meta("reading"):
-		set_meta("reading", true)
-		var t := InteractionMotion.motion(self)
-		var rest := position
-		var angle := rotation.x
-		t.tween_property(self, "position", rest + Vector3.UP*0.07, 0.18)
-		t.parallel().tween_property(self, "rotation:x", angle+0.09, 0.18)
-		t.tween_property(self, "rotation:x", angle, 0.22)
-		t.parallel().tween_property(self, "position", rest, 0.22)
-		t.tween_callback(remove_meta.bind("reading"))
+	if not enabled:
+		return
 	game.state.collect_document(doc_id, doc_title, doc_meta, doc_body, paper_style)
 	if set_flag_on_read != "":
 		game.state.set_flag(set_flag_on_read, true)
+	if not fixed_fixture:
+		enabled = false
+		visible = false
+		if uid != "":
+			game.state.mark_picked(uid)
 	game.audio.sound("equip", -16, 1.15)
 	game.persist()
 	game.open_document(doc_id, true)

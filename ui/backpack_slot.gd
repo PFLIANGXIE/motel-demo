@@ -1,12 +1,12 @@
 extends Button
 class_name BackpackSlot
-## Reusable drag-and-drop pixel inventory / hotbar slot.
+## Reusable drag-and-drop pixel slot for the simplified 2-page backpack & 5-slot hotbar.
 ## Supports:
-## - Dragging grid items to reorder / swap / auto-combine on drop
-## - Dragging any grid item (including paper notes) onto hotbar slots 1-5
+## - Dragging any physical item or paper document onto hotbar slots 1-5
+## - Dragging compatible puzzle items onto each other to combine directly
 ## - Dragging between hotbar slots to swap, or dragging back to grid / right-click to unbind
 
-var slot_kind := "grid" # "grid" or "hotbar"
+var slot_kind := "grid" # "grid", "doc", or "hotbar"
 var tab_id := ""
 var slot_index := 0
 var item_id := ""
@@ -46,11 +46,11 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 	if src_id == "":
 		return false
 	if slot_kind == "hotbar":
-		return src_kind == "grid" or src_kind == "hotbar"
-	if slot_kind == "grid":
-		if src_kind == "grid":
-			return str(data.get("tab", "")) == tab_id
+		return src_kind in ["grid", "doc", "hotbar"]
+	if slot_kind in ["grid", "doc"]:
 		if src_kind == "hotbar":
+			return true
+		if slot_kind == "grid" and src_kind == "grid" and item_id != "" and item_id != src_id:
 			return true
 	return false
 

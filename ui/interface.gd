@@ -218,8 +218,8 @@ func _build_pause() -> void:
 	_menu_btn(c, "继续探索 [Esc]", func(): game.set_mode("play"), true)
 	var mode_caption := "当前模式：开发者（完整提示）[F9]" if game.is_dev_mode() else "当前模式：游玩者（极简沉浸）[F9]"
 	_menu_btn(c, mode_caption, func(): game.toggle_dev_mode())
-	_menu_btn(c, "携行箱 [I]", func(): game.set_mode("inventory"))
-	_menu_btn(c, "档案记录 [J]", func(): game.set_mode("document"))
+	_menu_btn(c, "物品栏 [I]", func(): game.open_inventory_at("items"))
+	_menu_btn(c, "档案资料 [J]", func(): game.open_inventory_at("docs"))
 	_menu_btn(c, "系统设置", func():
 		settings_return_mode = "pause"
 		game.set_mode("settings")

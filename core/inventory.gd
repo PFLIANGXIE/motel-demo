@@ -387,6 +387,50 @@ func items_in_tab(tab: String) -> Array[String]:
 			out.append(id)
 	return out
 
+const GEAR_SORT_ORDER := [
+	"flashlight", "crowbar", "bolt_cutters", "amber_solvent",
+	"room_101_key", "boiler_key", "motel_gate_key", "director_seal", "darkroom_key", "shutdown_key",
+	"laundry_token", "main_fuse", "photo_left", "photo_right", "festival_photo",
+	"dry_battery",
+	"oath_tape", "strike_list", "old_watch",
+]
+
+func _gear_rank(id: String) -> int:
+	var tab := tab_of(id)
+	if tab == "keys" and is_used(id):
+		return 5
+	match tab:
+		"tools": return 0
+		"keys": return 1
+		"puzzle": return 2
+		"supplies": return 3
+		"evidence": return 4
+		_: return 6
+
+## Returns all non-note physical items combined into one cleanly auto-sorted list:
+## tools -> active keys -> puzzle -> supplies -> evidence -> used keys.
+func sorted_gear_items() -> Array[String]:
+	var out: Array[String] = []
+	for id in items:
+		if tab_of(id) != "notes":
+			out.append(id)
+	out.sort_custom(func(a: String, b: String) -> bool:
+		var ra := _gear_rank(a)
+		var rb := _gear_rank(b)
+		if ra != rb:
+			return ra < rb
+		var ia := GEAR_SORT_ORDER.find(a)
+		var ib := GEAR_SORT_ORDER.find(b)
+		if ia >= 0 and ib >= 0:
+			return ia < ib
+		if ia >= 0:
+			return true
+		if ib >= 0:
+			return false
+		return a < b
+	)
+	return out
+
 func bind_hotbar(slot: int, id: String) -> void:
 	if slot < 0 or slot >= HOTBAR_SIZE or not items.has(id):
 		return

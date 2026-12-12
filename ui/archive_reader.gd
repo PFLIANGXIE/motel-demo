@@ -102,11 +102,11 @@ func _render_single_sheet() -> void:
 	bar.add_child(cond_lbl)
 
 	var btn_bag := Button.new()
-	btn_bag.text = "纸条栏 [I]" if dev else "携行箱·纸条"
+	btn_bag.text = "档案资料 [J]" if dev else "查看全部档案"
 	PixelTheme.style_button(btn_bag, "button_glass", 12, false, Vector2(7, 2))
 	btn_bag.pressed.connect(func():
 		ui.play_ui_sfx("click")
-		game.open_inventory_at("notes", InventorySystem.note_item_id(game.active_doc_id))
+		game.open_inventory_at("docs", InventorySystem.note_item_id(game.active_doc_id))
 	)
 	bar.add_child(btn_bag)
 
