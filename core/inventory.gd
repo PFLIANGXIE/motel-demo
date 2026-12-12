@@ -1,6 +1,6 @@
 extends RefCounted
 class_name InventorySystem
-## Categorised backpack + 5-slot quickbar.
+## Categorised backpack + 5-slot quickbar with epistemic (appearance-first) naming.
 ## Tabs: tools / puzzle / keys / supplies / evidence.
 
 signal changed
@@ -22,162 +22,178 @@ const TAB_CODES := {
 	"evidence": "EVIDENCE",
 }
 
-## Every item: name, tab, icon, desc, [back], [source], [hand_id], [quick], [stack], [use].
+## Sensory-first item catalog: describe physical appearance, weight, markings & smell.
+## Items with `unknown_name` display their physical appearance until examined.
 const CATALOG := {
 	# ---------------- TOOLS ----------------
 	"flashlight": {
-		"name": "维护员手电",
+		"name": "铝壳旧手电",
 		"tab": "tools",
 		"icon": "flashlight",
-		"desc": "掉漆的铝壳手电，按 F 开关。灯头玻璃有一道裂纹，光圈边缘总带着一点琥珀色。电量会随使用消耗，可用干电池补充。",
-		"back": "握把底部刻着褪色的钢印：「AMBERFALL MAINT. #07」。这是你的编号。",
+		"desc": "掉漆的铝壳手电，镜片裂了一道细纹，开灯时光圈边缘泛黄。电池撑不了太久。",
+		"back": "握把底端刻着磨浅的钢印：「AMBERFALL MAINT. #07」。",
 		"source": "随身携带",
 	},
 	"crowbar": {
-		"name": "工业撬棍",
+		"name": "锻钢撬棍",
 		"tab": "tools",
 		"icon": "crowbar",
-		"desc": "沉重的六角钢撬棍，沾着干涸的暗褐色松脂。可撬开钉死的木箱，也能击退暗处失控的半固化次品。",
-		"back": "鹅颈弯钩内侧嵌着一圈黑琥珀残渣，像是长期敲击同一种东西留下的。",
-		"source": "第1章 · 值班接待室",
+		"desc": "六角截面的沉重铁撬棍，柄身缠着磨亮的皮带，弯钩边沾着干硬的黑褐色残渍。",
+		"back": "鹅颈弯钩内侧嵌着一圈暗金色硬胶，像是反复撬动同一种东西留下的。",
+		"source": "接待处墙边",
 		"hand_id": "crowbar",
 		"quick": true,
 	},
 	"bolt_cutters": {
-		"name": "矿区液压钳",
+		"name": "重型断线钳",
 		"tab": "tools",
 		"icon": "cutters",
-		"desc": "重型断线钳，用于剪断矿井外围生锈的铁链与地下储油井铁栅。",
-		"back": "手柄缠着红色绝缘胶布，上面用记号笔写着：「只剪外面的锁」。",
-		"source": "第2章 · 血红暗房",
+		"desc": "沉甸甸的长柄铁钳，双柄缠着厚红绝缘胶布，钳口咬痕累累，刃口还算锋利。",
+		"back": "红胶布上留着黑笔字迹：「只剪外面的锁」。",
+		"source": "暗房工作台",
 		"quick": true,
 	},
 	"amber_solvent": {
-		"name": "工业热融溶剂",
+		"name": "铁皮溶剂罐",
 		"tab": "tools",
 		"icon": "canister",
-		"desc": "第三号洗煤厂配制的强溶剂，能软化并融开厚重的黑琥珀封层。散发刺鼻的松节油与金属味。",
-		"back": "罐底标签：「严禁用于已登记住客。」下方有人用指甲划掉了「严禁」二字。",
-		"source": "第2章 · B1 地下矿道",
+		"desc": "摇起来沉甸甸的蓝灰铁皮罐，铜喷嘴渗出刺鼻的松节油和热胶气味，罐身印着腐蚀警示标。",
+		"back": "罐底印着发糊的小字：「黑琥珀软化溶剂 · 严禁用于封存体」。有人用指甲刮掉了「严禁」二字。",
+		"source": "地下矿道木箱",
 		"quick": true,
 	},
 	# ---------------- PUZZLE ----------------
 	"laundry_token": {
-		"name": "黄铜洗衣币",
+		"name": "带孔黄铜币",
 		"tab": "puzzle",
 		"icon": "laundry_token",
-		"desc": "圆孔边缘嵌着一圈干硬的白线。投币洗衣间里，只有一台机器还接着电。",
-		"back": "三道刻痕。沿边打着小字「III · 脱色完毕，放行锅炉班」。",
-		"source": "第1章 · 101 室",
+		"desc": "一枚磨得发亮的厚黄铜圆片，边缘滚着防滑细纹，指腹摸上去有股干洗衣粉的涩味。",
+		"back": "背面冲压着三道细槽和一行小字：「PALE PINE · LAUNDRY」。",
+		"source": "101 室圆桌",
 	},
 	"main_fuse": {
-		"name": "公路主熔断器",
+		"name": "白瓷管熔断器",
 		"tab": "puzzle",
 		"icon": "main_fuse",
-		"desc": "釉瓷管还带着木屑。加油站便利店北侧的值班亭里有一只缺芯的配电箱。",
-		"back": "两端铜帽之间刻着「47 号公路 · GATE-01」。供电后还得用经理保管的道闸钥匙。",
-		"source": "第1章 · 便利店木箱",
+		"desc": "一截沉甸甸的白色釉瓷管，两端包着黄铜帽，沾着木屑，隔着检视孔能看见粗铜丝完好无损。",
+		"back": "瓷管侧身印着蓝字规格：「30A / 240V · GATE-01」。",
+		"source": "便利店木箱",
 	},
 	"photo_left": {
-		"name": "撕碎的合影（左半）",
+		"name": "撕裂的相纸（左）",
 		"tab": "puzzle",
 		"icon": "photo_l",
-		"desc": "庆功夜合影的左半张。前排的人都在笑，笑得一模一样。撕口参差，似乎能与另一半拼合。",
-		"back": "撕断的钢笔字「把这张相片翻过来，孔对准保险柜……」",
-		"source": "第1章 · 102 室",
+		"desc": "扯断的半张黑白老照片，撕口毛糙。前排挤着几张被闪光灯打白、角度雷同的笑脸。",
+		"back": "背面是蓝墨水手写字的左半截：「十点四十二分，钟停了……」",
+		"source": "102 室木箱",
 	},
 	"photo_right": {
-		"name": "撕碎的合影（右半）",
+		"name": "撕裂的相纸（右）",
 		"tab": "puzzle",
 		"icon": "photo_r",
-		"desc": "合影的右半张。最右侧站着一个模糊的维护员背影，胸口别着编号牌。",
-		"back": "背面的齿孔延伸到断口。用携行箱的「组合」拼上左半张，再翻面。",
-		"source": "第1章 · 103 室",
+		"desc": "扯断的另一半黑白老照片。最右侧站着一个模糊的背影，肩头别着金属编号牌。",
+		"back": "背面是蓝墨水手写字的右半截：「……所有人都在笑。除了 204。」",
+		"source": "103 室桌面",
 	},
 	"festival_photo": {
-		"name": "1988 庆功夜合影",
+		"name": "拼合的黑白合影",
 		"tab": "puzzle",
 		"icon": "photo",
-		"desc": "拼合后的完整合影。全镇的人挤在旅馆前院，霓虹灯下每一张脸都在笑——只有二楼 204 的窗口里，有人在拍打玻璃。",
-		"back": "四孔正好套住保险柜的销钉。\n先填两位分，再填两位时。\n分看 203 观察口，时看 201，十二小时制。",
-		"source": "组合所得",
+		"desc": "两半撕口严丝合缝。众人挤在旅馆前院霓虹灯下仰头微笑——二楼最右那扇暗窗后，有一双贴在玻璃上的手掌。",
+		"back": "背面连成了一行完整的蓝墨水字迹：\n「十点四十二分，钟停了，所有人都在笑。除了 204。」\n角落里盖着一枚褪色红章：「品相合格 / 留存」。",
 		"examine_doc": "festival_photo_back",
+		"examine_doc_title": "合影背面字迹",
+		"source": "撕裂相纸拼合",
 	},
 	# ---------------- KEYS ----------------
 	"room_101_key": {
-		"name": "101 室黄铜钥匙",
+		"name": "绿牌铜钥匙",
 		"tab": "keys",
 		"icon": "key_green",
-		"desc": "挂着褪色菱形绿塑料牌的旧铜钥匙，标号「101」。",
-		"back": "塑料牌背面贴着一张小纸条：「自愿者 · 勿扰」。",
-		"source": "第1章 · 值班接待室",
+		"desc": "一把氧化发暗的黄铜钥匙，铜环挂着褪色菱形绿塑料牌，正中压印着「101」。",
+		"back": "塑料牌背面贴着一块发黄胶布，写着极小的字：「自愿 · 勿扰」。",
+		"source": "接待台旁",
+	},
+	"boiler_key": {
+		"name": "潮湿的铁钥匙",
+		"tab": "keys",
+		"icon": "key_iron",
+		"desc": "从洗衣机滚筒里滚出来的沉重旧铁钥匙，齿槽里还沾着潮湿棉絮，柄身打着「B1」钢印。",
+		"back": "钥匙孔里还缠着半截被搅断的工服系绳。",
+		"source": "三号洗衣机",
 	},
 	"motel_gate_key": {
-		"name": "道闸钥匙 GATE-01",
+		"name": "红牌铜钥匙",
 		"tab": "keys",
 		"icon": "key_red",
-		"desc": "挂着黄铜铭牌「GATE-01」的旧钥匙，用于打开汽车旅馆通往锈铁老街的公路道闸。",
-		"back": "铭牌背面刻着：「只进不出」。",
-		"source": "第1章 · 经理保险柜",
+		"desc": "挂着暗红漆面铁牌的黄铜钥匙，铁牌中央深深刻着「GATE-01」。",
+		"back": "铁牌背面划着四个粗糙刻字：「只进不出」。",
+		"source": "绿铁保险柜",
 	},
 	"director_seal": {
-		"name": "矿务总监印章",
+		"name": "沉重的铁铜印",
+		"unknown_name": "黑珀铁印",
 		"tab": "keys",
 		"icon": "seal",
-		"desc": "铸铁与黑琥珀嵌制的重印，可开启邮局地下被封存的退件金库。",
-		"source": "第3章 · 矿务行政翼",
+		"desc": "铸铁底座上嵌着一块暗金硬胶的沉重方印，印面阳刻着矿务徽记。",
+		"source": "行政室",
 	},
 	"darkroom_key": {
-		"name": "暗室铜钥",
+		"name": "生锈小铜钥",
 		"tab": "keys",
 		"icon": "key",
-		"desc": "氧化发绿的小铜钥，刻着照相馆编号，用于打开暗房深处的废片暗柜。",
-		"source": "第4章 · 矿长密室",
+		"desc": "氧化泛绿的小号黄铜钥匙，柄身刻着照相馆编号。",
+		"source": "暗格",
 	},
 	"shutdown_key": {
-		"name": "总控停机钥",
+		"name": "双齿工业钥",
 		"tab": "keys",
 		"icon": "key",
-		"desc": "双齿工业停机钥匙，能够强行开启深井 0 号冷却槽的锁定舱盖。",
-		"source": "第4章 · 矿长密室",
+		"desc": "沉重的双齿钢制开关钥匙，柄端涂着褪色黑黄警示纹。",
+		"source": "密室",
 	},
 	# ---------------- SUPPLIES ----------------
 	"dry_battery": {
-		"name": "干电池",
+		"name": "旧干电池",
 		"tab": "supplies",
 		"icon": "battery",
-		"desc": "1987 年产的锌锰干电池，外皮印着「黑珀镇五金」。使用后为手电恢复全部电量。",
-		"back": "保质期印在底部：「1988.10」。它本该早就过期了。",
-		"source": "散落各处",
+		"desc": "红银铁壳的老式大号锌锰电池，外皮印着「黑珀五金」，拿在手里沉甸甸的。",
+		"back": "底部钢印的保质期是「1988.10」。",
+		"source": "随处拾得",
 		"stack": true,
 		"quick": true,
 		"use": "battery",
 	},
 	# ---------------- EVIDENCE ----------------
 	"oath_tape": {
-		"name": "维护员誓词与异议录音",
+		"unknown_name": "发沉的卡式磁带",
+		"name": "204 室的录音带",
 		"tab": "evidence",
 		"icon": "cassette",
-		"desc": "从 204 室黑琥珀封层后找回的磁带与誓词。里面录着你自己的声音——以及当年被你亲手关门的反抗者。",
-		"back": "【录音】她说，等明早孩子们吃完了早饭，再让他们知道矿关了。我答应她了。\n【我的声音】维护员 07。清醒者一名。封门。\n【隔着门】可是你答应过，明天会来的。",
+		"desc": "外壳发黏的黑色卡式磁带，两个线轴缠得满满当当，侧面贴着一条手写白胶布。",
+		"back": "【磁带录音】\n女声：等明早孩子们吃过早饭，再告诉他们矿关了。你答应过我的。\n男声（你的声音）：维护员 07。清醒者一名。封门。\n拍门声：可是你答应过，明天会来的。",
 		"examine_doc": "oath_transcript",
-		"source": "第1章 · 2F 204 室",
+		"examine_doc_title": "卡式磁带内容",
+		"source": "204 室桌面",
 		"truth_evidence": true,
 	},
 	"strike_list": {
-		"name": "被截留的罢工与求救名单",
+		"unknown_name": "捆扎的退件信封",
+		"name": "被截留的信件与名单",
 		"tab": "evidence",
 		"icon": "letters",
-		"desc": "邮局退件金库里成捆未寄出的真信，盖满了「已修补 / 归档」的红印。",
-		"source": "第2章 · 邮局退件金库",
+		"desc": "一厚叠用麻绳死死捆住的未寄出信件，每只信封正面都盖着暗红油墨章。",
+		"source": "退件金库",
 		"truth_evidence": true,
 	},
 	"old_watch": {
-		"name": "被切除的旧怀表",
+		"unknown_name": "停摆的旧怀表",
+		"name": "刻着编号的旧怀表",
 		"tab": "evidence",
 		"icon": "watch",
-		"desc": "表盘停在矿脉枯竭前一晚，玻璃内侧凝着一滴未干的黑琥珀。表盖内刻着你的维护员编号。",
-		"source": "第3章 · 深井 0 号冷却槽",
+		"desc": "黄铜表壳微微发凉，指针停在十点四十二分，玻璃内侧凝着一滴暗褐色的胶。",
+		"back": "掀开表盖，内侧刻着你的编号：「#07」。",
+		"source": "深井底槽",
 		"truth_evidence": true,
 	},
 }
@@ -187,7 +203,7 @@ const RECIPES := [
 		"a": "photo_left",
 		"b": "photo_right",
 		"result": "festival_photo",
-		"msg": "撕口严丝合缝——拼合成《1988 庆功夜合影》。",
+		"msg": "两半撕口严丝合缝地拼在了一起。",
 	},
 ]
 
@@ -217,6 +233,12 @@ func get_def(id: String) -> Dictionary:
 	if custom_defs.has(id):
 		return custom_defs[id]
 	return CATALOG.get(id, {"name": id, "tab": "puzzle", "icon": "unknown", "desc": ""})
+
+func display_name(id: String) -> String:
+	var def := get_def(id)
+	if def.has("unknown_name") and not bool(examined.get(id, false)):
+		return str(def["unknown_name"])
+	return str(def.get("name", id))
 
 func tab_of(id: String) -> String:
 	return str(get_def(id).get("tab", "puzzle"))
@@ -248,7 +270,6 @@ func add_item(id: String, amount := 1) -> bool:
 	changed.emit()
 	return true
 
-## Removes `amount` (stackables) or the whole entry.
 func remove_item(id: String, amount := 1) -> bool:
 	var idx := items.find(id)
 	if idx < 0:
@@ -308,7 +329,6 @@ func find_recipe(a: String, b: String) -> Dictionary:
 			return r
 	return {}
 
-## Returns the recipe dict on success, {} otherwise.
 func combine(a: String, b: String) -> Dictionary:
 	if a == b or not items.has(a) or not items.has(b):
 		return {}
@@ -340,7 +360,6 @@ func serialize() -> Dictionary:
 func deserialize(data: Variant) -> void:
 	reset()
 	if data is Array:
-		# Legacy v2 save: flat id list. Rebuild quickbar automatically.
 		for entry in data:
 			if entry is String:
 				add_item(entry)

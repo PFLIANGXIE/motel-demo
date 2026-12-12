@@ -155,15 +155,17 @@ func _render() -> void:
 		p_head.add_theme_constant_override("separation", 6)
 		paper_col.add_child(p_head)
 
-		var meta_lbl := PixelTheme.lbl(str(active_rec.get("meta", "")), 12, Color("6c5338"), false)
+		var meta_txt := str(active_rec.get("meta", "")) if game.is_dev_mode() else ""
+		var meta_lbl := PixelTheme.lbl(meta_txt, 12, Color("6c5338"), false)
 		meta_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		p_head.add_child(meta_lbl)
 
-		var stamp := PanelContainer.new()
-		stamp.add_theme_stylebox_override("panel", PixelTheme.frame("blood", Vector2(4, 1)))
-		stamp.add_child(PixelTheme.lbl("黑珀归档 // 1988", 12, PixelTheme.BLOOD, false))
-		p_head.add_child(stamp)
-		PixelMotion.glint(stamp, Color(1.9, 1.15, 1.1))
+		if game.is_dev_mode():
+			var stamp := PanelContainer.new()
+			stamp.add_theme_stylebox_override("panel", PixelTheme.frame("blood", Vector2(4, 1)))
+			stamp.add_child(PixelTheme.lbl("黑珀归档 // 1988", 12, PixelTheme.BLOOD, false))
+			p_head.add_child(stamp)
+			PixelMotion.glint(stamp, Color(1.9, 1.15, 1.1))
 
 		var t_lbl := PixelTheme.lbl(str(active_rec.get("title", "")), 12, Color("1a120b"), false)
 		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -172,9 +174,10 @@ func _render() -> void:
 		PixelTheme.hrule(paper_col, Color("8a7a5c"), 1)
 		PixelTheme.para(paper_col, str(active_rec.get("body", "")), 12, PixelTheme.PAPER_INK, false)
 
-	var foot := PixelTheme.lbl("↑/↓ 切换档案  ·  I 切回携行箱  ·  E / Esc 返回探索", 12, PixelTheme.DIM)
-	foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	root_col.add_child(foot)
+	if game.is_dev_mode():
+		var foot := PixelTheme.lbl("↑/↓ 切换档案  ·  I 切回携行箱  ·  E / Esc 返回探索", 12, PixelTheme.DIM)
+		foot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		root_col.add_child(foot)
 
 	if is_instance_valid(first_focus):
 		first_focus.grab_focus()

@@ -96,14 +96,13 @@ func _behind_bolt(game) -> bool:
 
 func get_prompt(game) -> String:
 	if keep_leaf_solid and latch_released:
-		return "关门" if is_open else "开门"
+		return "合上门" if is_open else "推开门"
 	if is_open:
 		return ""
 	if _behind_bolt(game):
-		return "反锁 · 插销在另一侧"
-	if required_item != "" and game.state.inventory.has_item(required_item):
-		var def: Dictionary = game.state.inventory.get_def(required_item)
-		return "使用 " + str(def.get("name", required_item)) + " 开启"
+		return "推门" if not game.is_dev_mode() else "反锁 · 插销在另一侧"
+	if required_item != "" and game.state.inventory.has_item(required_item) and game.is_dev_mode():
+		return "使用 " + game.state.inventory.display_name(required_item) + " 开启"
 	return prompt_text
 
 func interact(game) -> void:
@@ -119,7 +118,7 @@ func interact(game) -> void:
 	if _behind_bolt(game):
 		InteractionMotion.blocked(self, game)
 		game.audio.sound("switch", -15, 0.72)
-		game.hud.toast("门在另一侧上了插销，得绕过去。", 3.2)
+		game.hud.toast("从里面推不动，另一面像是别着插销。", 2.8)
 		return
 	var ok := true
 	if required_item != "" and not game.state.inventory.has_item(required_item):

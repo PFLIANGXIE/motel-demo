@@ -31,7 +31,7 @@ func _veranda() -> void:
 		PropsKit.wall_globe_sconce(w, Vector3(13.86, 5.97, z+1.12), Vector3.LEFT, Color("ffc367") if i < 3 else Color("ff4231"), 1.34)
 		if i < 3:
 			door("door_motel_"+str(201+i), Vector3(14, FLOOR, z), Vector3.FORWARD if i == 1 else Vector3.BACK,
-				-1 if i == 1 else 1, "推开 "+str(201+i)+" 室")
+				-1 if i == 1 else 1, "推开木门")
 		w.facade_dressing("x", 14, z-2.41, z-0.95, FLOOR, 3.18, -1, "mahogany", "mahogany", false)
 		w.facade_dressing("x", 14, z+0.95, z+2.41, FLOOR, 3.18, -1, "mahogany", "mahogany", false)
 
@@ -49,9 +49,8 @@ func _skylight() -> void:
 	PropsKit.desk(w, Vector3(17.44, FLOOR, -10.38))
 	PropsKit.desk_lamp(w, Vector3(16.77, 4.62, -10.28), Color("ffca89"), 1.1)
 	PropsKit.wall_clock(w, Vector3(17.44, 5.82, -10.85), 0, "hour")
-	var clock := doc("hour_hand", Vector3(17.44, 5.82, -10.7), "短针校时记录", "201 · 破损天窗",
-		"玻璃从里面碎开了。短针卡在十与十一之间，最后一个走完的整点是十。\n\n校时员在边框里塞了一行字。『长针拆给了 204。别敲门，从 203 的通风口看。经理把时间抄在合影背面，前后写反了。』", "fixture")
-	clock.prompt_text = "检查只有短针的停钟"
+	var clock := doc("hour_hand", Vector3(17.44, 5.82, -10.7), "201 室挂钟", "201 室",
+		"表盘玻璃从内侧震裂了。细长的分针不知去向，短粗的时针死死停在十与十一之间。", "fixture", "凑近看墙上的停钟")
 
 func _baggage() -> void:
 	# Double-height room with a cut-out loft, reached behind the luggage stacks.
@@ -79,11 +78,11 @@ func _baggage() -> void:
 	PropsKit.suitcase(w, Vector3(20.19, 6.35, -1.91), PI)
 	PropsKit.suitcase(w, Vector3(20.09, 6.68, -1.94), PI+0.08, "oxide")
 	var lid := PropsKit.crate(w, Vector3(15.04, 6.35, -1.89), true)
-	var note := doc("attic_tags", Vector3(15.06, 6.865, -1.87), "无人认领的行李", "阁楼夹层",
-		"箱里的车票全是明早七点一刻。目的地不一样，检票员的签名却相同。\n\n站台工人把无人认领的箱子搬上楼，一共搬了七十三趟。最后一趟，他把自己家的也搬了上来。\n\n封条上的经手人是我。", "folder")
-	cache("door_attic_cache", Vector3(15.04, 7.14, -1.89), "检查阁楼铁锁", lid, [note])
-	doc("baggage", Vector3(17.77, 5.108, -1.63), "行李员的垫单", "202 · 行李房",
-		"客人不肯去冷库。07 叫我先把箱子搬上来，跟他们说，旅馆会替他们看好。\n\n阁楼铁锁用的是和加油站井门一样的矿链。钥匙掉进了暗房的水池，老街那边有钳子。")
+	var note := doc("attic_tags", Vector3(15.06, 6.865, -1.87), "压在箱底的旧票", "阁楼夹层",
+		"箱里塞满车票，全印着次日清晨七点一刻。目的地各不相同，检票印却盖着同一个名字。\n\n站台工把无人认领的皮箱一趟趟搬上阁楼，搬到第七十三趟时，把自己家的那只也扛了上来。\n\n封条经手栏里是我的字迹。", "folder", "翻看箱里的牛皮纸夹")
+	cache("door_attic_cache", Vector3(15.04, 7.14, -1.89), "检查绕着铁链的木箱", lid, [note])
+	doc("baggage", Vector3(17.77, 5.108, -1.63), "压在行李上的字条", "202 室",
+		"客人们不肯把箱子存去冷库。07 让我先搬上二楼，说旅馆会替他们收好。\n\n阁楼上那口大箱子绕了矿用粗铁链，钥匙掉进镇上暗房的水池里后再也没找回来。", "paper", "看行李上的纸条")
 
 func _observation() -> void:
 	w.room_shell(14, 21, -1, 4, FLOOR, 3.21, decor("green_wallpaper", "dark_carpet"),
@@ -95,27 +94,26 @@ func _observation() -> void:
 	PropsKit.desk_lamp(w, Vector3(17.21, 4.62, 3.23), Color("ff9242"))
 	PropsKit.cot(w, Vector3(19.52, FLOOR, 0.38), PI/2, "motel_carpet")
 	PropsKit.wall_globe_sconce(w, Vector3(20.88, 5.84, 2.7), Vector3.LEFT, Color("b3ebc6"), 1.38)
-	doc("watch_shift", Vector3(16.62, 4.62, 3.26), "夜班监听表", "203 · 观察席",
-		"隔壁静下来就报分。报完分，再抄 201 的整点数。\n\n她拍玻璃的间隔很准。我把通风口钉牢，还是能听到。第七班结束时，我发现敲击声是从我的手指底下传出来的。")
+	doc("watch_shift", Vector3(16.62, 4.62, 3.26), "值班记录纸", "203 室",
+		"隔壁静下来就记下刻度。\n\n她拍玻璃的间隔很准。后来我拿漆把南墙百叶口封死，还是听得见。第七班结束时，我才发现敲击声是从自己指节底下传出来的。", "paper", "看桌上的记录纸")
 	var cover := PropsKit.louvre(w, Vector3(18.9, 5.345, 3.82))
-	var vent := mechanism("pry_vent", Vector3(18.9, 5.34, 3.72), "vent_open", "撬下观察口百叶", "隔间还有一只钟。只剩长针。")
+	var vent := mechanism("pry_vent", Vector3(18.9, 5.34, 3.72), "vent_open", "撬开粘死的百叶窗", "百叶板撬落了。")
 	vent.required_item = "crowbar"
 	strike_target(vent, Vector3(1.12, 0.69, 0.13))
-	vent.locked_hint = "螺丝已经滑牙。得用接待处的撬棍。"
-	var observation := doc("minute_hand", Vector3(18.9, 5.35, 3.85), "最后一次报分", "203 · 观察口",
-		"透过格栅，能看到 204 对面的钟。红色长针越过八，又走了两小格。\n\n从十二起，每一大格是五分钟。短针被拆下来送到 201。桌上那台录音机的两个线轴还在转。", "fixture")
-	observation.prompt_text = "透过观察口辨认长针刻度"
+	vent.locked_hint = "百叶框被厚油漆粘死了，徒手抠不开。"
+	var observation := doc("minute_hand", Vector3(18.9, 5.35, 3.85), "隔墙望见的挂钟", "203 室通风口",
+		"透过狭窄的通风口，能望见隔壁墙上挂着一只残缺的表盘。短针没了，细长的红色分针越过八字，停在往后两小格的位置。\n\n下方木桌上静静摆着一台旧卡式录音机。", "fixture", "透过通风口往隔壁看")
 	reveal(vent, [observation], cover)
 
 func _sealed() -> void:
 	w.room_shell(14, 21, 4, 9, FLOOR, 3.21, decor("amber_plaster", "red_carpet"),
 		{"w": [opening(6.5)], "n": [VENT]}, {"ceiling": "beams", "trim_only": ["n"], "ext": {"w": "brick", "s": "brick"}, "chamfer": 0.48})
 	var crust := PropsKit.amber_seal(w, Vector3(13.85, 5.0, 6.5))
-	var d := door("door_motel_204_amber", Vector3(14, FLOOR, 6.5), Vector3.BACK, 1, "检查 204 黑珀封门", false,
-		"amber_solvent", "", "黑琥珀封死了门缝。得找工业热融溶剂。", Vector3.ZERO, crust)
+	var d := door("door_motel_204_amber", Vector3(14, FLOOR, 6.5), Vector3.BACK, 1, "检查封死的木门", false,
+		"amber_solvent", "", "门缝灌满了黑褐色硬胶，硬得像玻璃，撬棍根本插不进去。", Vector3.ZERO, crust)
 	d.unlock_flag = "motel_204_melted"
 	crust.visibility_changed.connect(_stop_hum)
-	d.unlock_toast = "封层沿着门缝融开了。里面有人按下过录音键。"
+	d.unlock_toast = "黑褐色硬胶顺着门缝化开了。"
 	PropsKit.wall_clock(w, Vector3(18.9, 5.35, 8.83), PI, "minute")
 	PropsKit.desk(w, Vector3(18.82, FLOOR, 7.96), PI)
 	PropsKit.desk_lamp(w, Vector3(19.49, 4.62, 7.88), Color("ffb564"), 1.32)

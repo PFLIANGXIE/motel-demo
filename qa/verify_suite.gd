@@ -21,16 +21,30 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	var film_mat := g.film_rect.material as ShaderMaterial
 	_check(film_mat != null and film_mat.get_shader_parameter("pixel_resolution") == Vector2(560.0, 315.0), "default retro pixel resolution is 560x315")
 
-	# 1. Start New Game -> indoors inside coffered Reception with flashlight
+	# 1. Start New Game -> Player Mode by default, indoors inside coffered Reception with flashlight
 	g.start_new_game()
 	await _frames(4)
 	_check(g.mode == "play" and g.levels.current_level_id == "01_motel", "new game spawns in indoor reception")
+	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible and not g.hud.play_hud.prompt_box.visible, "starts in clean Player Mode with minimal HUD")
+	_key(KEY_F9)
+	await _frames(2)
+	_check(g.is_dev_mode() and g.hud.play_hud.corner_box.visible, "F9 toggles into Developer Mode with full HUD")
+	_key(KEY_F9)
+	await _frames(2)
+	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible, "F9 toggles cleanly back into Player Mode")
 	_check(g.levels.current_level.zone_at(g.player.global_position) == "苍白松旅馆 · 值班接待室", "spawn is indoors inside duty room")
 	_check(g.find_children("*", "CharacterBody3D", true, false).size() == 1, "no enemies spawned in Chapter 1")
 	_check(g.state.inventory.has_item("flashlight") and g.state.inventory.items_in_tab("tools").has("flashlight"), "starts with flashlight in tools tab")
 
+	# Verify forgiving interaction cone (~18 deg off-center upward still focuses desk ledger!)
+	var ledger_node := _find_interactable("doc_motel_ledger")
+	await _aim(ledger_node, Vector3(-8.5, 0.05, 4.88))
+	g.player.head.rotation.x += deg_to_rad(18.0)
+	await _frames(2)
+	_check(g.focused_node == ledger_node, "forgiving 18-deg off-center gaze still focuses desk ledger")
+
 	# 2. Indoor Reception: read ledger, pick up crowbar, Room 101 key & dry batteries (supplies stack)
-	await _focus_and_use(_find_interactable("doc_motel_ledger"), Vector3(-8.5, 0.05, 4.88))
+	await _focus_and_use(ledger_node, Vector3(-8.5, 0.05, 4.88))
 	_check(g.mode == "document" and g.state.documents.has("motel_ledger"), "motel ledger recorded")
 	g.set_mode("play")
 	await _frames(2)
@@ -52,7 +66,6 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	g.hotbar_select(1)
 	_check(g.state.torch_charge >= 99.9 and g.state.inventory.count_of("dry_battery") == 1, "hotbar quick-use battery recharges flashlight and decrements stack")
 
-	# The desk lock accepts keyboard digits, keypad keys, correction and clicks.
 	Engine.time_scale = 3.0
 	g.toggle_torch()
 	await _frames(6)
@@ -60,30 +73,10 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	g.toggle_torch()
 	await _frames(4)
 	_check(not g.player.torch.visible, "flashlight aperture closes")
-	_check(not _find_interactable("pickup_room_101_key").visible, "rack key hidden before the correct ledger time")
+
+	# Grounded Room 101 key sits directly by reception key rack (no nonsensical key-rack combo safe)
 	await _use("door_motel_101", Vector3(-8.2, 0.05, -2.45))
 	_check(not g.state.is_door_unlocked("door_motel_101"), "101 locked before claiming its key")
-	await _use("motel_rack", Vector3(-8.5, 0.05, 3.52))
-	_check(g.mode == "lock", "rack opens modal panel")
-	if g.mode == "lock":
-		_key(KEY_0)
-		_key(KEY_ESCAPE)
-		_check(g.mode == "play" and not g.state.get_flag("motel_rack"), "cancel does not open rack")
-	await _use("motel_rack", Vector3(-8.5, 0.05, 3.52))
-	if g.mode == "lock":
-		_key(KEY_2)
-		_key(KEY_0)
-		_key(KEY_BACKSPACE)
-		_key(KEY_KP_1)
-		_key(KEY_ENTER)
-		_check(g.mode == "lock" and g.hud.lock_view.digits == "21", "short input rejected and backspace works")
-		g.hud.lock_view.keys["1"].pressed.emit()
-		g.hud.lock_view.keys["7"].pressed.emit()
-		await _frames(5)
-		_check_wheels()
-		g.hud.lock_view.keys["开锁"].pressed.emit()
-		await _frames(10)
-	_check(g.mode == "play" and g.state.get_flag("motel_rack"), "rack accepts mixed keyboard and button input")
 	await _use("pickup_room_101_key", Vector3(-8.5, 0.05, 3.92))
 	var inv: InventorySystem = g.state.inventory
 	_check(inv.items_in_tab("keys").has("room_101_key"), "brass key stored in keys tab")
@@ -92,14 +85,17 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _test_hinge()
 	await _read_at("room101_letter", Vector3(-11.4, 0.05, -2.72))
 	await _use("pickup_laundry_token", Vector3(-11.39, 0.05, -2.1))
-	_check(inv.items_in_tab("puzzle").has("laundry_token"), "coin on Martha's table")
-	for id: String in ["main_fuse", "laundry_token"]:
-		var def := inv.get_def(id)
-		var icon: Array = PixelIcons.ART.get(def.icon, [])
-		var valid := icon.size() == 16
-		for row: String in icon:
-			valid = valid and row.length() == 16
-		_check(valid and def.tab == "puzzle" and def.has("back") and def.has("source"), id+" has 16x16 icon, tab, source and reverse")
+	_check(inv.items_in_tab("puzzle").has("laundry_token"), "coin on 101 table")
+
+	# Verify all catalog items produce crisp 32x32 pixel-art icons
+	var all_icons_32 := true
+	for cid: String in InventorySystem.CATALOG:
+		var cdef: Dictionary = InventorySystem.CATALOG[cid]
+		var tex := PixelIcons.get_icon(str(cdef.get("icon", "unknown")))
+		if tex == null or tex.get_size() != Vector2(32, 32):
+			all_icons_32 = false
+	_check(all_icons_32, "every catalog item renders a crisp 32x32 pixel-art icon")
+
 	await _use("door_motel_102", Vector3(-8, 0.05, -8.1))
 	await _read_at("miner_note", Vector3(-12.4, 0.05, -7.28))
 	await _use("pry_miner", Vector3(-12.35, 0.05, -7.63))
@@ -111,47 +107,53 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(not g.combine_items("photo_left", "laundry_token") and inv.has_item("laundry_token"), "invalid recipe preserves ingredients")
 	await _use("office", Vector3(-5.94, 0.05, 4.85))
 	await _read_at("gate_procedure", Vector3(-1.19, 0.05, 5.62))
-	await _use("manager_safe", Vector3(-2.43, 0.05, 4.56))
-	_check(g.mode == "play" and not _find_interactable("pickup_motel_gate_key").visible, "cannot use safe before fitting the photo")
+
+	# Photo halves combine & examine as narrative clue (no magic paper-on-safe gate!)
 	g.set_mode("inventory")
 	_key(KEY_E)
 	_join_picture()
 	var merged: TextureRect = g.hud.backpack_view.detailed_icon
 	_check(g.hud.backpack_view.selected_id == "festival_photo" and merged.modulate.a == 0.0, "combination assembles the two icons before revealing the print")
 	await _frames(10)
-	_check(merged.modulate.a == 1.0 and inv.has_item("festival_photo") and not inv.has_item("photo_right") and not inv.has_item("photo_left"), "reverse recipe combines both halves once")
-	_key(KEY_ESCAPE)
-	await _use("manager_safe", Vector3(-2.5, 0.05, 4.56))
-	_check(g.mode == "play", "safe still needs reverse inspection")
-	g.set_mode("inventory")
-	await _frames(2)
-	_check(g.mode == "inventory" and is_instance_valid(g.hud.backpack_view), "categorized backpack opens")
-	_key(KEY_E)
+	_check(merged.modulate.a == 1.0 and inv.has_item("festival_photo") and not inv.has_item("photo_right") and not inv.has_item("photo_left"), "recipe combines both halves once")
 	_bag_click("item_festival_photo")
 	_key(KEY_F)
 	await _frames(7)
 	_check(g.hud.backpack_view.detailed_icon.flip_h and is_equal_approx(g.hud.backpack_view.detailed_icon.scale.x, 1.0), "inspection finishes on the reverse at full width")
 	_key(KEY_5)
-	_check(g.hud.backpack_view.showing_back and g.state.documents.has("festival_photo_back") and inv.examined.get("festival_photo", false), "F flips the picture and archives its hole order")
+	_check(g.hud.backpack_view.showing_back and g.state.documents.has("festival_photo_back") and inv.examined.get("festival_photo", false), "F flips the picture and archives its back handwriting")
 	_check(inv.hotbar[4] == "festival_photo", "bind picture to slot 5 in inventory")
 	_key(KEY_ESCAPE)
+
 	await _use("door_cleaning", Vector3(-7.67, 0.05, -0.48))
 	await _read_at("janitor", Vector3(-3.12, 0.05, -0.15))
 	await _use("service_office", Vector3(0.45, 0.05, 3.1))
 	await _use("shortcut_cleaning", Vector3(0.58, 0.05, -0.55))
 	_check(not g.state.is_door_unlocked("shortcut_cleaning"), "cleaning room bolt rejects approach from inside")
 
+	# Grounded Wash Hall & Laundromat causality:
+	# 1) Wash Hall East exit is bolted from outside (courtyard side)
 	await _use("door_motel_courtyard_exit", Vector3(0.58, 0.05, -4.8))
-	await _use("mech_motel_east_power", Vector3(0.48, 0.05, -5.0))
-	_check(not g.state.get_flag("motel_east_power") and not g.state.is_door_unlocked("door_motel_courtyard_exit"), "pressure interlock holds both switch and gate")
+	_check(not g.state.is_door_unlocked("door_motel_courtyard_exit"), "wash hall exit bolt rejects approach from inside")
 	await _read_at("laundry_order", Vector3(-1.92, 0.05, -4.88))
-	await _use("door_boiler", Vector3(-4.52, 0.05, -10.1))
-	_check(not g.state.is_door_unlocked("door_boiler"), "boiler interlocked before laundry")
+	# 2) Washer #3 cannot run before Wash Hall electrical breaker is flipped ON
 	await _use("wash_coin", Vector3(0.2, 0.05, -9.48))
-	_check(g.state.get_flag("wash_complete") and not inv.has_item("laundry_token"), "coin accepted and consumed")
-	_check(absf(g.levels.current_level.service.drum.rotation.z) > 0.01, "washing drum spins after accepting token")
+	_check(not g.state.get_flag("wash_complete") and inv.has_item("laundry_token"), "unpowered washer refuses coin")
+	await _use("mech_motel_east_power", Vector3(0.48, 0.05, -5.0))
+	_check(g.state.get_flag("motel_east_power"), "wash hall breaker powers laundromat circuit")
+	# 3) Powered Washer #3 accepts coin, spins drum, and drops boiler_key (does NOT magically unlock steel door)
 	await _use("door_boiler", Vector3(-4.52, 0.05, -10.1))
-	_check(g.state.is_door_unlocked("door_boiler"), "laundry releases boiler door")
+	_check(not g.state.is_door_unlocked("door_boiler"), "boiler door stays locked without its iron key")
+	await _use("wash_coin", Vector3(0.2, 0.05, -9.48))
+	_check(g.state.get_flag("wash_complete") and not inv.has_item("laundry_token"), "powered washer accepts coin and spins")
+	_check(absf(g.levels.current_level.service.drum.rotation.z) > 0.01, "washing drum spins after accepting token")
+	await _frames(20)
+	await _use("pickup_boiler_key", Vector3(0.43, 0.05, -9.15))
+	_check(inv.items_in_tab("keys").has("boiler_key"), "wet iron boiler key retrieved from washer drum")
+	await _use("door_boiler", Vector3(-4.52, 0.05, -10.1))
+	_check(g.state.is_door_unlocked("door_boiler") and inv.is_used("boiler_key"), "iron key physically unlocks boiler steel door")
+
+	# 4) Both boiler valves physically clear scalding steam blocking Cold Store arch
 	await _use("valve_inlet", Vector3(-4.48, 0.05, -12.53))
 	_pressure(false)
 	g.leave_to_title()
@@ -167,11 +169,10 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _use("shortcut_cold", Vector3(4.7, 0.05, -14.13))
 	_check(not g.state.is_door_unlocked("shortcut_cold"), "cold store bolt rejects yard approach")
 	await _use("shortcut_cold", Vector3(4.7, 0.05, -16.94))
+	# 5) Once out in Courtyard, slide open BOTH exterior shortcuts (Cleaning Room + Wash Hall)!
 	await _use("shortcut_cleaning", Vector3(3.58, 0.05, -0.55))
-	_check(g.state.is_door_unlocked("shortcut_cold") and g.state.is_door_unlocked("shortcut_cleaning"), "both shortcuts release from bolt side")
-	await _use("mech_motel_east_power", Vector3(0.48, 0.05, -5.0))
-	await _use("door_motel_courtyard_exit", Vector3(0.5, 0.05, -4.8))
-	_check(g.state.get_flag("motel_east_power") and g.state.is_door_unlocked("door_motel_courtyard_exit"), "courtyard door opens after switch")
+	await _use("door_motel_courtyard_exit", Vector3(3.58, 0.05, -4.8))
+	_check(g.state.is_door_unlocked("shortcut_cold") and g.state.is_door_unlocked("shortcut_cleaning") and g.state.is_door_unlocked("door_motel_courtyard_exit"), "all three one-way bolts release from their bolt side")
 	await _use("tram_motel_stop", Vector3(6.9, 0.05, 9.98))
 	_check(g.mode == "play" and not g.state.get_flag("tram_powered"), "unpowered tram unavailable")
 
@@ -189,15 +190,24 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _use("door_motel_oil_pit", Vector3(19.35, -1.4, 5.4))
 	_check(not g.state.is_door_unlocked("door_attic_cache") and not g.state.is_door_unlocked("door_motel_oil_pit") and not g.state.is_door_unlocked("door_motel_204_amber"), "all three return visits blocked on first pass")
 	_check(not _find_interactable("doc_attic_tags").visible, "attic record cannot be looted through lid")
+
+	# Manager's Safe opens directly with the frozen clock time 1042 (201 hour=10, 204 minute=42)
 	await _use("manager_safe", Vector3(-2.56, 0.05, 4.6))
-	_check(g.mode == "lock", "safe accepts fitted and inspected picture")
+	_check(g.mode == "lock", "safe opens mechanical dial directly without artificial photo mask")
 	if g.mode == "lock":
-		for k: Key in [KEY_1, KEY_0, KEY_4, KEY_2, KEY_ENTER]:
-			_key(k)
-		_check(g.mode == "lock" and g.hud.lock_view.digits == "" and not g.state.get_flag("manager_safe"), "normal clock order rejected and tumblers reset")
 		for k: Key in [KEY_4, KEY_2, KEY_1, KEY_0, KEY_ENTER]:
 			_key(k)
-	_check(g.mode == "play" and g.state.get_flag("manager_safe"), "reversed minute/hour order opens safe")
+		_check(g.mode == "lock" and g.hud.lock_view.digits == "" and not g.state.get_flag("manager_safe"), "wrong code rejected and tumblers reset")
+		_key(KEY_1)
+		_key(KEY_9)
+		_key(KEY_BACKSPACE)
+		_key(KEY_KP_0)
+		g.hud.lock_view.keys["4"].pressed.emit()
+		g.hud.lock_view.keys["2"].pressed.emit()
+		await _frames(5)
+		_check_wheels()
+		g.hud.lock_view.keys["开锁"].pressed.emit()
+	_check(g.mode == "play" and g.state.get_flag("manager_safe"), "frozen clock time 1042 opens manager safe")
 	_check(not _find_interactable("pickup_motel_gate_key").visible, "key unreachable while safe is turning")
 	await _frames(18)
 	await _use("pickup_motel_gate_key", Vector3(-2.52, 0.05, 4.36))
@@ -270,7 +280,9 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(not d204.seal_visual.visible and d204.enabled and d204.is_open, "melt completes before the 204 hinge is reusable")
 	_anomalies(0)
 	await _use("pickup_oath_tape", Vector3(18.73, 3.85, 6.73))
+	_check(inv.display_name("oath_tape") == "发沉的卡式磁带", "oath_tape shows sensory appearance name before examination")
 	g.examine_item("oath_tape")
+	_check(inv.display_name("oath_tape") == "204 室的录音带", "oath_tape reveals true label after examination")
 	_check(inv.count_truth_evidence() == 1 and inv.items_in_tab("evidence").has("oath_tape") and g.state.get_flag("truth_evidence_oath") and g.state.documents.has("oath_transcript"), "truth evidence one and its testimony")
 
 	# 11. Save v3 -> Title -> Resume verification (hotbar, stacks, examined, used keys, torch charge)
@@ -447,149 +459,93 @@ func _route(label: String, points: Array) -> void:
 			return
 
 func _capture_frames(dir: String) -> void:
+	# 1. Title screen (Player Mode default)
 	await _snap(dir, "title")
 	g.start_new_game()
 	await _frames(6)
 	g.hud.toast_time = 0.0
-	await _scene(dir, "reception", Vector3(-6, 0.04, 6.8), Vector3(-10.1, 1.55, 4.56))
-	await _scene(dir, "hud_reticle_prompt", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
-	g.use_focused()
-	await _frames(3)
-	await _snap(dir, "ui_archive_paper")
-	g.set_mode("play")
+
+	# 2. Player Mode (ultra-minimal immersive HUD looking at reception desk ledger)
+	g.state.settings["dev_mode"] = false
+	g.hud.refresh_play_style()
+	g.hud.play_hud.hotbar_activity = 0.0
+	await _scene(dir, "hud_player_mode", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
+
+	# 3. Developer Mode (exact same spot -> shows zone plaque, live coords/UID, [I]/[J], [E] prompt, hotbar!)
+	g.state.settings["dev_mode"] = true
+	g.hud.refresh_play_style()
 	g.state.inventory.add_item("crowbar")
 	g.state.inventory.add_item("dry_battery", 2)
+	g.state.inventory.add_item("bolt_cutters")
+	g.state.inventory.add_item("amber_solvent")
 	g.state.inventory.add_item("room_101_key")
 	g.state.inventory.mark_used("room_101_key")
+	g.state.inventory.add_item("boiler_key")
+	g.state.inventory.add_item("motel_gate_key")
+	g.state.inventory.add_item("laundry_token")
 	g.state.inventory.add_item("main_fuse")
 	g.state.inventory.add_item("photo_left")
 	g.state.inventory.add_item("photo_right")
+	g.state.inventory.add_item("oath_tape")
 	g.state.torch_charge = 82.0
 	g.equip_hand("crowbar", false)
 	g.hud.flash_hotbar(0)
-	await _scene(dir, "hud_corridor_hotbar", Vector3(-8, 0.04, 1.33), Vector3(-8, 1.69, -15.9))
+	await _scene(dir, "hud_dev_mode", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
+
+	# 4. Crisp 32x32 Hotbar icons in Green Corridor (Dev Mode)
+	await _scene(dir, "hud_corridor_hotbar32", Vector3(-8, 0.04, 1.33), Vector3(-8, 1.69, -15.9))
+
+	# 5. Backpack Tools Tab (32x32 grid icons + 64x64 magnifier + 32x32 quickbar preview)
 	g.set_mode("inventory")
 	await _frames(4)
-	await _snap(dir, "ui_backpack_tools")
-	_key(KEY_E)
+	await _snap(dir, "ui_backpack_tools_32")
+
+	# 6. Backpack Keys Tab (Green 101 key, Wet Iron B1 boiler key, Red GATE-01 key)
+	g.hud.backpack_view.active_tab = "keys"
+	g.hud.backpack_view.selected_id = "boiler_key"
+	g.hud.backpack_view._render()
+	await _frames(4)
+	await _snap(dir, "ui_backpack_keys_32")
+
+	# 7. Backpack Puzzle Tab (combine photo + examine back, alongside ceramic fuse & brass coin!)
+	g.hud.backpack_view.active_tab = "puzzle"
+	g.hud.backpack_view._render()
 	_join_picture()
-	await _snap(dir, "ui_backpack_merge", 4)
-	await _frames(21)
+	await _frames(20)
 	_key(KEY_F)
-	await _frames(5)
-	await _snap(dir, "ui_backpack_examine")
-	g.state.set_flag("tram_powered")
-	g.state.unlock_station("02_town")
-	g.open_tram_menu()
-	await _frames(4)
-	await _snap(dir, "ui_tram_map")
-	g.set_mode("settings")
-	await _frames(4)
-	await _snap(dir, "ui_settings")
+	await _frames(6)
+	await _snap(dir, "ui_backpack_puzzle_32")
+
+	# 8. Player Mode clean Archive Paper (no chapter tags / no bottom control hints)
+	g.state.settings["dev_mode"] = false
 	g.set_mode("play")
-	g.equip_hand("empty", false)
-	g.hud.play_hud.caption_time = 0.0
-	await _aim(_find_interactable("door_motel_101"), Vector3(-8.2, 0.05, -2.45))
+	await _aim(_find_interactable("doc_motel_ledger"), Vector3(-8.45, 0.04, 4.88))
 	g.use_focused()
-	await _snap(dir, "anim_hinge", 11)
-	await _frames(24)
-	await _scene(dir, "manager", Vector3(-2.1, 0.04, 5.12), Vector3(-2.6, 1.01, 3.14))
-	_find_interactable("manager_safe").interact(g)
-	g.hud.lock_view.press("4")
-	g.hud.lock_view.press("2")
 	await _frames(4)
-	await _snap(dir, "ui_lock")
-	_check_wheels()
+	await _snap(dir, "ui_archive_player")
+
+	# 9. Pause Menu showing live [F9] Player/Developer mode switch
+	g.set_mode("pause")
+	await _frames(4)
+	await _snap(dir, "ui_pause_mode_switch")
+
+	# 10. Manager's Safe Lock Panel with 1042
+	g.set_mode("play")
+	await _scene(dir, "manager_safe_room", Vector3(-2.1, 0.04, 5.12), Vector3(-2.6, 1.01, 3.14))
+	_find_interactable("manager_safe").interact(g)
 	g.hud.lock_view.press("1")
 	g.hud.lock_view.press("0")
-	g.hud.lock_view.press("开锁")
-	await _snap(dir, "anim_safe", 28)
-	await _frames(36)
-	await _scene(dir, "safe_open", Vector3(-1.86, 0.04, 4.24), Vector3(-2.51, 0.89, 2.79))
-	var views := [
-		["101", Vector3(-10.38, 0.04, -1.46), Vector3(-12.88, 1.27, -2.55)],
-		["102", Vector3(-10.54, 0.04, -8.18), Vector3(-14.63, 0.95, -8.23)],
-		["103", Vector3(-11.22, 0.04, -12.05), Vector3(-13.12, 1.35, -15.69)],
-		["cleaning", Vector3(0.98, 0.04, 0.51), Vector3(-3.4, 1.19, -0.74)],
-		["wash_hall", Vector3(-5.55, 0.04, -4.77), Vector3(1.98, 1.54, -4.8)],
-		["laundry", Vector3(-3.46, 0.04, -7.58), Vector3(-1.16, 1.23, -10.7)],
-		["boiler_entry", Vector3(-4.5, 0.04, -12.9), Vector3(-4.53, -0.25, -18.1)],
-		["steam", Vector3(-5.36, -1.66, -17.41), Vector3(-2.53, -0.52, -18.55)],
-		["cold", Vector3(4.07, 0.04, -16.12), Vector3(5.17, 1.12, -19.7)],
-		["north", Vector3(3.62, 0.04, -13.76), Vector3(10.97, 3.86, -7.29)],
-		["yard", Vector3(5.62, 0.04, -6.34), Vector3(7.0, 2.27, 3.92)],
-		["outdoor_560", Vector3(12.9, 3.84, -10.32), Vector3(11.24, 5.33, 3.7)],
-		["veranda", Vector3(12.51, 3.84, 1.45), Vector3(5.61, 2.67, 3.81)],
-		["201", Vector3(15.5, 3.84, -6.74), Vector3(17.57, 6.14, -10.18)],
-		["202", Vector3(14.83, 3.84, -3.35), Vector3(18.75, 5.71, -3.37)],
-		["attic", Vector3(19.88, 6.39, -3.05), Vector3(15.34, 7.28, -2.43)],
-		["203", Vector3(18.1, 3.84, 0.01), Vector3(17.75, 5.12, 3.92)],
-		["seal", Vector3(12.23, 3.84, 5.62), Vector3(13.86, 5.08, 6.5)],
-		["shop", Vector3(15.14, 0.04, -3.94), Vector3(18.55, 1.27, -1.07)],
-		["booth", Vector3(16.83, 0.04, -6.76), Vector3(17.51, 1.49, -10.25)],
-		["trench", Vector3(14.96, 0.04, 5.41), Vector3(20.75, -0.17, 5.4)],
-		["grate", Vector3(18.76, -1.41, 5.4), Vector3(20.84, -0.23, 5.4)],
-		["gate", Vector3(9.69, 0.04, -11.84), Vector3(9.75, 1.74, -15.4)],
-		["tram", Vector3(3.48, 0.04, 9.5), Vector3(7.46, 1.55, 11.9)]
-	]
-	for view: Array in views:
-		await _scene(dir, view[0], view[1], view[2])
-	for id: String in ["bolt_cutters", "amber_solvent"]:
-		g.state.inventory.add_item(id)
-	g.state.inventory.add_item("laundry_token")
-	g.state.inventory.add_item("oath_tape")
-	for id: String in ["bolt_cutters", "amber_solvent", "festival_photo", "oath_tape", "main_fuse", "laundry_token", "room_101_key"]:
-		g.state.inventory.bind_hotbar(4, id)
-		g.hotbar_select(4)
-		g.hud.toast_time = 0
-		await _snap(dir, "grip_"+id, 19)
-		g.hotbar_select(4)
-		await _frames(11)
-	g.hud.play_hud.caption_time = 0.0
-	for view: Array in [
-		["wash_coin", Vector3(0.2, 0.05, -9.48), 7],
-		["valve_inlet", Vector3(-4.48, 0.05, -12.53), 14],
-		["valve_return", Vector3(-4.56, -1.65, -19.4), 13],
-		["door_motel_oil_pit", Vector3(19.35, -1.4, 5.4), 21],
-		["door_motel_204_amber", Vector3(12.51, 3.85, 6.5), 16],
-		["pry_store", Vector3(18.63, 0.05, -1.52), 16],
-		["highway_breaker", Vector3(18.65, 0.05, -9.26), 9],
-	]:
-		await _aim(_find_interactable(view[0]), view[1])
-		g.hud.toast_time = 0.0
-		g.use_focused()
-		await _snap(dir, "anim_"+view[0], view[2])
-		await _frames(20)
-	for id: String in ["pry_vent", "mech_motel_east_power", "door_motel_courtyard_exit"]:
-		_find_interactable(id).interact(g)
-	await _frames(80)
-	await _scene(dir, "cool", Vector3(-5.36, -1.66, -17.41), Vector3(-2.53, -0.52, -18.55))
-	await _scene(dir, "vent", Vector3(18.90, 3.84, 3.28), Vector3(18.9, 5.35, 8.73))
-	await _scene(dir, "204", Vector3(15.39, 3.84, 5.44), Vector3(18.74, 5.16, 7.68))
-	await _scene(dir, "oil", Vector3(22.07, -1.41, 5.12), Vector3(25.13, -0.16, 5.83))
-	await _scene(dir, "crate", Vector3(18.65, 0.04, -1.5), Vector3(19.73, 0.55, -1.16))
-	await _scene(dir, "threshold", Vector3(0.45, 0.04, -4.8), Vector3(10.37, 1.68, -4.82))
-	g.player.place(Vector3(3.84, 0.05, -4.8), -PI*0.5)
-	g.levels.current_level.update_atmosphere(Vector3(3.84, 1.6, -4.8), 2.0)
-	await _snap(dir, "step_out")
-	await _aim(_find_interactable("pickup_motel_gate_key"), Vector3(-2.52, 0.05, 4.36))
-	g.use_focused()
-	await _snap(dir, "anim_pickup", 7)
-	await _frames(17)
-	await _aim(_find_interactable("portal_motel_highway_gate"), Vector3(9.75, 0.05, -13.87))
-	g.use_focused()
-	await _snap(dir, "anim_gate", 16)
-	await _arrived()
-	await _scene(dir, "town_darkroom", Vector3(-5.33, 0.05, 4.45), Vector3(-7.65, 1.39, 7.88))
-	await _scene(dir, "town_tram", Vector3(0.18, 0.05, 0.88), Vector3(-3.98, 1.52, -6.27))
-	await _scene(dir, "town_substation", Vector3(4.24, 0.05, -4.89), Vector3(8.68, 1.74, -8.2))
-	await _aim(_find_interactable("tram_town_station"), Vector3(-3.8, 0.05, -5.8))
-	g.use_focused()
-	if g.mode == "tram":
-		g.hud.tram_view.first_focus.pressed.emit()
-		await _snap(dir, "anim_tram", 25)
-		await _arrived()
-	_check(g.levels.current_level_id == "01_motel", "frame tour returns by tram")
+	g.hud.lock_view.press("4")
+	await _frames(4)
+	await _snap(dir, "ui_lock_1042")
+	g.set_mode("play")
+
+	# 11. Laundromat powered & Washer #3 dropped boiler_key
+	_find_interactable("mech_motel_east_power").interact(g)
+	_find_interactable("wash_coin").interact(g)
+	await _frames(28)
+	await _scene(dir, "laundry_boiler_key", Vector3(-1.4, 0.04, -8.2), Vector3(0.4, 0.55, -10.5))
+
 	g.quit_game(0 if failures == 0 else 2)
 
 func _scene(dir: String, id: String, at: Vector3, target: Vector3) -> void:

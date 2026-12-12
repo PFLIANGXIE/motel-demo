@@ -1,15 +1,21 @@
 extends Control
 class_name HotbarHud
-## In-game exploration HUD drawn on the 2x-scaled 640x360 pixel UI grid.
-## Minimal dark-horror framing: zone plaque, corner dossier badges, contextual pixel
-## reticle + [E] keycap prompt, narrative subtitle bar, 5-slot hotbar, and torch meter.
+## Exploration HUD drawn on the 2x-scaled 640x360 pixel UI grid.
+## Supports two live modes toggled anytime with [F9]:
+## - Player Mode (default): ultra-minimal immersive horror (no corner UI, no giant prompt box,
+##   subtle center diamond on interactables, auto-hiding hotbar, borderless subtitles).
+## - Developer Mode: full zone plaque, live coords & focus UID debug bar, [I]/[J]/evidence
+##   badges, full [E] prompt box, and always-visible hotbar.
 
 var game
 var zone_panel: PanelContainer
 var zone_code_lbl: Label
 var zone_name_lbl: Label
+var dev_panel: PanelContainer
+var dev_lbl: Label
 
 var corner_box: HBoxContainer
+var dev_chip: PanelContainer
 var bag_badge_lbl: Label
 var doc_badge_lbl: Label
 var ev_badge_box: HBoxContainer
@@ -37,12 +43,13 @@ var torch_pct_lbl: Label
 var zone_name := ""
 var zone_time := 0.0
 var toast_time := 0.0
-var hotbar_activity := 3.5
+var hotbar_activity := 0.0
 var caption_time := 0.0
 var flash_slot := -1
 var flash_time := 0.0
 var blink_clock := 0.0
 var _dirty_hotbar := true
+var _last_dev := false
 
 func setup(owner_game) -> void:
 	game = owner_game
@@ -55,13 +62,19 @@ func setup(owner_game) -> void:
 	_build_bottom_stack()
 	if game.state != null and game.state.inventory != null:
 		game.state.inventory.changed.connect(func(): _dirty_hotbar = true)
+	_last_dev = not game.is_dev_mode()
 
 func _build_zone_plaque() -> void:
+	var stack := VBoxContainer.new()
+	stack.position = Vector2(10, 10)
+	stack.add_theme_constant_override("separation", 4)
+	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(stack)
+
 	zone_panel = PanelContainer.new()
 	zone_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	zone_panel.add_theme_stylebox_override("panel", PixelTheme.frame("plate", Vector2(7, 4)))
-	zone_panel.position = Vector2(10, 10)
-	add_child(zone_panel)
+	stack.add_child(zone_panel)
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -85,11 +98,19 @@ func _build_zone_plaque() -> void:
 	col.add_child(zone_name_lbl)
 	zone_panel.visible = false
 
+	dev_panel = PanelContainer.new()
+	dev_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dev_panel.add_theme_stylebox_override("panel", PixelTheme.frame("plate", Vector2(6, 2)))
+	dev_lbl = PixelTheme.lbl("", 12, PixelTheme.GREEN_OK)
+	dev_panel.add_child(dev_lbl)
+	stack.add_child(dev_panel)
+	dev_panel.visible = false
+
 func _build_corner_badges() -> void:
 	var anchor := HBoxContainer.new()
 	anchor.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	anchor.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	anchor.offset_left = -260
+	anchor.offset_left = -310
 	anchor.offset_right = -10
 	anchor.offset_top = 10
 	anchor.offset_bottom = 32
@@ -98,6 +119,12 @@ func _build_corner_badges() -> void:
 	anchor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(anchor)
 	corner_box = anchor
+
+	dev_chip = PanelContainer.new()
+	dev_chip.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on", Vector2(5, 2)))
+	dev_chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dev_chip.add_child(PixelTheme.lbl("DEV [F9]", 12, PixelTheme.AMBER_HI))
+	anchor.add_child(dev_chip)
 
 	var ev_panel := PanelContainer.new()
 	ev_panel.add_theme_stylebox_override("panel", PixelTheme.frame("slot_evidence", Vector2(5, 2)))
@@ -134,11 +161,11 @@ func _build_reticle_and_prompt() -> void:
 	reticle_dot = PixelTheme.icon_rect(PixelTheme.dot(PixelTheme.INK, 2), Vector2(2, 2))
 	center.add_child(reticle_dot)
 
-	reticle_glyph = PixelTheme.icon_rect(PixelIcons.get_icon("hand"), Vector2(16, 16))
+	reticle_glyph = PixelTheme.icon_rect(PixelIcons.get_icon("dot_diamond"), Vector2(16, 16))
 	reticle_glyph.visible = false
 	center.add_child(reticle_glyph)
 
-	# Prompt pill directly below screen center
+	# Prompt pill directly below screen center (Developer Mode only)
 	var wrap := CenterContainer.new()
 	wrap.anchor_left = 0.0
 	wrap.anchor_right = 1.0
@@ -173,22 +200,22 @@ func _build_bottom_stack() -> void:
 	bottom.anchor_right = 1.0
 	bottom.anchor_top = 1.0
 	bottom.anchor_bottom = 1.0
-	bottom.offset_top = -98
+	bottom.offset_top = -114
 	bottom.offset_bottom = -8
 	bottom.alignment = BoxContainer.ALIGNMENT_END
 	bottom.add_theme_constant_override("separation", 4)
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom)
 
-	# 1. Atmospheric monologue / subtitle strip
+	# 1. Monologue / subtitle strip (borderless in Player Mode, plated in Dev Mode)
 	var toast_center := CenterContainer.new()
 	toast_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(toast_center)
 
 	toast_panel = PanelContainer.new()
-	toast_panel.add_theme_stylebox_override("panel", PixelTheme.frame("plate", Vector2(10, 4)))
+	toast_panel.add_theme_stylebox_override("panel", PixelTheme.empty_box())
 	toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	toast_lbl = PixelTheme.lbl("", 12, PixelTheme.AMBER_HI)
+	toast_lbl = PixelTheme.lbl("", 12, PixelTheme.INK)
 	toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	toast_lbl.custom_minimum_size.x = 120
@@ -204,7 +231,7 @@ func _build_bottom_stack() -> void:
 	active_item_lbl.visible = false
 	cap_center.add_child(active_item_lbl)
 
-	# 3. Centered 5-slot hotbar + flashlight battery gauge
+	# 3. Centered 5-slot hotbar with crisp 1:1 32x32 pixel-art icons + flashlight gauge
 	var bar_center := CenterContainer.new()
 	bar_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_child(bar_center)
@@ -217,7 +244,7 @@ func _build_bottom_stack() -> void:
 
 	for i in InventorySystem.HOTBAR_SIZE:
 		var slot := PanelContainer.new()
-		slot.custom_minimum_size = Vector2(30, 30)
+		slot.custom_minimum_size = Vector2(38, 38)
 		slot.add_theme_stylebox_override("panel", PixelTheme.frame("slot", Vector2(2, 2)))
 		slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar_holder.add_child(slot)
@@ -227,12 +254,12 @@ func _build_bottom_stack() -> void:
 		inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		slot.add_child(inner)
 
-		var ic := PixelTheme.icon_rect(PixelIcons.get_icon("unknown"), Vector2(16, 16))
+		var ic := PixelTheme.icon_rect(PixelIcons.get_icon("unknown"), Vector2(32, 32))
 		ic.set_anchors_preset(Control.PRESET_CENTER)
-		ic.offset_left = -8
-		ic.offset_top = -8
-		ic.offset_right = 8
-		ic.offset_bottom = 8
+		ic.offset_left = -16
+		ic.offset_top = -16
+		ic.offset_right = 16
+		ic.offset_bottom = 16
 		ic.visible = false
 		inner.add_child(ic)
 		slot_icons.append(ic)
@@ -246,7 +273,7 @@ func _build_bottom_stack() -> void:
 		cnt.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 		cnt.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		cnt.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		cnt.offset_left = -22
+		cnt.offset_left = -24
 		cnt.offset_top = -12
 		cnt.offset_right = -1
 		cnt.offset_bottom = 1
@@ -254,23 +281,23 @@ func _build_bottom_stack() -> void:
 		inner.add_child(cnt)
 		slot_counts.append(cnt)
 
-	# Tiny brass separator between quick slots and flashlight gauge
+	# Separator between quick slots and flashlight gauge
 	var sep := ColorRect.new()
 	sep.color = PixelTheme.BRASS_DK
-	sep.custom_minimum_size = Vector2(1, 22)
+	sep.custom_minimum_size = Vector2(1, 28)
 	sep.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	sep.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_holder.add_child(sep)
 
 	# Flashlight [F] + 6-bar pixel battery gauge
 	torch_panel = PanelContainer.new()
-	torch_panel.custom_minimum_size = Vector2(44, 30)
+	torch_panel.custom_minimum_size = Vector2(46, 38)
 	torch_panel.add_theme_stylebox_override("panel", PixelTheme.frame("slot", Vector2(4, 3)))
 	torch_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_holder.add_child(torch_panel)
 
 	var t_col := VBoxContainer.new()
-	t_col.add_theme_constant_override("separation", 1)
+	t_col.add_theme_constant_override("separation", 3)
 	t_col.alignment = BoxContainer.ALIGNMENT_CENTER
 	t_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	torch_panel.add_child(t_col)
@@ -294,57 +321,63 @@ func _build_bottom_stack() -> void:
 
 	for b_i in 6:
 		var seg := ColorRect.new()
-		seg.custom_minimum_size = Vector2(4, 3)
+		seg.custom_minimum_size = Vector2(4, 4)
 		seg.color = PixelTheme.AMBER
 		seg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bars_row.add_child(seg)
 		torch_bars.append(seg)
 
-func show_toast(value: String, duration := 3.2) -> void:
+func show_toast(value: String, duration := 3.0) -> void:
 	toast_lbl.text = value
 	var width := toast_lbl.get_theme_font("font").get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	toast_lbl.custom_minimum_size.x = clampf(ceilf(width) + 6.0, 120.0, 440.0)
+	toast_lbl.custom_minimum_size.x = clampf(ceilf(width) + 8.0, 120.0, 440.0)
 	toast_time = duration
-	hotbar_activity = maxf(hotbar_activity, 3.0)
+
+func wake_hotbar(duration := 2.8) -> void:
+	hotbar_activity = maxf(hotbar_activity, duration)
 
 func flash_hotbar(slot: int) -> void:
 	if slot >= 0 and slot < slot_panels.size():
 		PixelMotion.glint(slot_panels[slot])
 	flash_slot = slot
 	flash_time = 0.35
-	hotbar_activity = 4.5
+	hotbar_activity = 3.0
 	_dirty_hotbar = true
 	if slot >= 0 and slot < InventorySystem.HOTBAR_SIZE:
 		var id: String = game.state.inventory.hotbar[slot]
 		if id != "":
 			var def: Dictionary = game.state.inventory.get_def(id)
-			var extra := "  [左键挥击]" if str(def.get("hand_id", "")) == "crowbar" else ""
+			var extra := "  [左键挥击]" if (game.is_dev_mode() and str(def.get("hand_id", "")) == "crowbar") else ""
 			var equipped: bool = game.player.status == "crowbar" if id == "crowbar" else game.held_item == id
-			active_item_lbl.text = "▸ %s%s" % [str(def.get("name", id)), extra]
-			caption_time = 2.6 if equipped else 0.0
+			active_item_lbl.text = game.state.inventory.display_name(id) + extra
+			caption_time = 2.0 if equipped else 0.0
 
 func notify_item(id: String) -> void:
-	var info: Dictionary = game.state.inventory.get_def(id)
-	var icon := PixelTheme.icon_rect(PixelIcons.get_icon(info.icon), Vector2(24, 24))
-	add_child(icon)
-	icon.size = Vector2(24, 24)
-	var start := (size/2.0).floor()+Vector2(-12, 20)
-	var end := Vector2(start.x, size.y-36)
-	icon.position = start
-	var t := icon.create_tween().set_trans(Tween.TRANS_QUAD)
-	t.tween_method(func(f: float): icon.position = start.lerp(end, f).round(), 0.0, 1.0, 0.47)
-	t.parallel().tween_property(icon, "modulate:a", 0.0, 0.24).set_delay(0.23)
-	t.tween_callback(icon.queue_free)
+	var inv: InventorySystem = game.state.inventory
+	var info: Dictionary = inv.get_def(id)
+	if game.is_dev_mode():
+		var icon := PixelTheme.icon_rect(PixelIcons.get_icon(str(info.get("icon", "unknown"))), Vector2(32, 32))
+		add_child(icon)
+		icon.size = Vector2(32, 32)
+		var start := (size / 2.0).floor() + Vector2(-16, 16)
+		var end := Vector2(start.x, size.y - 44)
+		icon.position = start
+		var t := icon.create_tween().set_trans(Tween.TRANS_QUAD)
+		t.tween_method(func(f: float): icon.position = start.lerp(end, f).round(), 0.0, 1.0, 0.44)
+		t.parallel().tween_property(icon, "modulate:a", 0.0, 0.22).set_delay(0.22)
+		t.tween_callback(icon.queue_free)
 	_dirty_hotbar = true
-	hotbar_activity = 4.5
-	var slot: int = game.state.inventory.hotbar.find(id)
+	var slot: int = inv.hotbar.find(id)
 	if slot >= 0:
+		hotbar_activity = 3.0
 		PixelMotion.glint(slot_panels[slot])
 		flash_slot = slot
 		flash_time = 0.45
 
 func mark_dirty() -> void:
 	_dirty_hotbar = true
+	if game != null:
+		_sync_mode_style(game.is_dev_mode())
 
 func _glyph_for(node: Node) -> String:
 	if node is DocumentProp:
@@ -387,12 +420,38 @@ func _refresh_hotbar() -> void:
 			var cnt := inv.count_of(id)
 			slot_counts[i].text = ("×%d" % cnt) if cnt > 1 else ""
 
+func _sync_mode_style(dev: bool) -> void:
+	_last_dev = dev
+	corner_box.visible = dev
+	dev_panel.visible = dev
+	if dev:
+		toast_panel.add_theme_stylebox_override("panel", PixelTheme.frame("plate", Vector2(10, 4)))
+		toast_lbl.add_theme_color_override("font_color", PixelTheme.AMBER_HI)
+	else:
+		toast_panel.add_theme_stylebox_override("panel", PixelTheme.empty_box())
+		toast_lbl.add_theme_color_override("font_color", PixelTheme.INK)
+
+func _debug_info(target: Node) -> String:
+	var p: Vector3 = game.player.global_position
+	var line := "%s  (%.1f, %.1f, %.1f)" % [game.levels.current_level_id, p.x, p.y, p.z]
+	if is_instance_valid(target):
+		var u: String = str(target.uid) if "uid" in target else str(target.name)
+		line += "  |  " + u
+		if "required_item" in target and str(target.required_item) != "":
+			line += " [item:%s]" % str(target.required_item)
+		if "required_flag" in target and str(target.required_flag) != "":
+			line += " [flag:%s]" % str(target.required_flag)
+	return line
+
 func update_hud(delta: float) -> void:
 	if game == null or game.levels.current_level == null:
 		return
 	blink_clock += delta
+	var dev: bool = game.is_dev_mode()
+	if dev != _last_dev:
+		_sync_mode_style(dev)
 
-	# 1. Zone plaque
+	# 1. Zone plaque (Developer Mode only) + live Dev debug strip
 	var location: String = game.levels.current_level.zone_at(game.player.global_position)
 	if location != zone_name:
 		zone_name = location
@@ -401,55 +460,72 @@ func update_hud(delta: float) -> void:
 		zone_code_lbl.text = "SECTOR // %s" % ch_tag
 		zone_name_lbl.text = location
 	zone_time = maxf(0.0, zone_time - delta)
-	zone_panel.visible = zone_time > 0.0
+	zone_panel.visible = dev and zone_time > 0.0
 	zone_panel.modulate.a = minf(1.0, zone_time * 1.4)
 
-	# 2. Corner badges (evidence + unread docs)
-	var ev_count: int = game.state.inventory.count_truth_evidence()
-	var ev_panel := corner_box.get_node("EvPanel") as PanelContainer
-	ev_panel.visible = ev_count > 0
-	ev_badge_lbl.text = "证物 %d/3" % ev_count
-	var unread: int = game.state.unread_document_count()
-	if unread > 0:
-		doc_badge_lbl.text = "[J] 档案 ●%d" % unread
-		doc_badge_lbl.add_theme_color_override("font_color", PixelTheme.BLOOD_HI if fmod(blink_clock, 1.2) < 0.75 else PixelTheme.AMBER_HI)
-	else:
-		doc_badge_lbl.text = "[J] 档案"
-		doc_badge_lbl.add_theme_color_override("font_color", PixelTheme.SOFT)
+	# 2. Corner badges (Developer Mode only)
+	if dev:
+		var ev_count: int = game.state.inventory.count_truth_evidence()
+		var ev_panel := corner_box.get_node("EvPanel") as PanelContainer
+		ev_panel.visible = ev_count > 0
+		ev_badge_lbl.text = "证物 %d/3" % ev_count
+		var unread: int = game.state.unread_document_count()
+		if unread > 0:
+			doc_badge_lbl.text = "[J] 档案 ●%d" % unread
+			doc_badge_lbl.add_theme_color_override("font_color", PixelTheme.BLOOD_HI if fmod(blink_clock, 1.2) < 0.75 else PixelTheme.AMBER_HI)
+		else:
+			doc_badge_lbl.text = "[J] 档案"
+			doc_badge_lbl.add_theme_color_override("font_color", PixelTheme.SOFT)
 
-	# 3. Reticle & contextual [E] prompt
+	# 3. Reticle & Prompt (Ultra-minimal subtle diamond in Player Mode; full [E] box in Dev Mode)
 	var target: Node = game.focused_node
 	var has_target := is_instance_valid(target)
-	prompt_box.visible = has_target
-	reticle_glyph.visible = has_target and not (target is DocumentProp and target.fixed_fixture)
-	reticle_dot.visible = not has_target
-	if has_target:
-		reticle_glyph.texture = PixelIcons.get_icon(_glyph_for(target))
-		var txt: String = target.get_prompt(game) if target.has_method("get_prompt") else "检查"
-		prompt_lbl.text = txt
+	if dev:
+		dev_lbl.text = _debug_info(target)
+		prompt_box.visible = has_target
+		reticle_glyph.visible = has_target and not (target is DocumentProp and target.fixed_fixture)
+		reticle_dot.visible = not has_target
+		if has_target:
+			reticle_glyph.texture = PixelIcons.get_icon(_glyph_for(target))
+			reticle_glyph.modulate.a = 1.0
+			var txt: String = target.get_prompt(game) if target.has_method("get_prompt") else "检查"
+			prompt_lbl.text = txt
+		else:
+			reticle_dot.modulate.a = 0.80 if game.player.status != "empty" else 0.36
 	else:
-		reticle_dot.modulate.a = 0.85 if game.player.status != "empty" else 0.36
+		prompt_box.visible = false
+		reticle_glyph.visible = has_target
+		reticle_dot.visible = not has_target and game.player.status != "empty"
+		if has_target:
+			reticle_glyph.texture = PixelIcons.get_icon("dot_diamond")
+			reticle_glyph.modulate.a = 0.72 + 0.16 * sin(blink_clock * 3.8)
+		else:
+			reticle_dot.modulate.a = 0.28
 
-	# 4. Subtitle toast & active caption
+	# 4. Monologue subtitle & brief item caption
 	toast_time = maxf(0.0, toast_time - delta)
 	toast_panel.visible = toast_time > 0.0
-	toast_panel.modulate.a = minf(1.0, toast_time * 2.0)
+	toast_panel.modulate.a = minf(1.0, toast_time * 2.2)
 
 	caption_time = maxf(0.0, caption_time - delta)
 	active_item_lbl.visible = caption_time > 0.0
 	active_item_lbl.modulate.a = minf(1.0, caption_time * 1.8)
 
-	# 5. Hotbar refresh & subtle fade when idle
+	# 5. Hotbar refresh & auto-hide in Player Mode (always visible in Dev Mode)
 	if flash_time > 0.0:
 		flash_time = maxf(0.0, flash_time - delta)
 		if flash_time <= 0.0:
 			_dirty_hotbar = true
 	if _dirty_hotbar:
 		_refresh_hotbar()
-	if game.player.status != "empty" or game.held_item != "" or game.player.lamp_on:
-		hotbar_activity = maxf(hotbar_activity, 1.5)
 	hotbar_activity = maxf(0.0, hotbar_activity - delta)
-	bar_holder.modulate.a = lerpf(0.72, 1.0, clampf(hotbar_activity, 0.0, 1.0))
+	if dev:
+		bar_holder.visible = true
+		bar_holder.modulate.a = lerpf(0.84, 1.0, clampf(hotbar_activity, 0.0, 1.0))
+	else:
+		var bar_a := clampf(hotbar_activity * 1.5, 0.0, 0.94)
+		bar_holder.visible = bar_a > 0.01
+		bar_holder.modulate.a = bar_a
 
 	# 6. Flashlight status + 6-bar battery gauge
 	var lamp_on: bool = game.player.lamp_on

@@ -56,10 +56,10 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	rod(Vector3(-2.0, 3.15, 10.5), Vector3(2.0, 3.15, 10.5), 0.12, "rust_iron")
 	var foot_back := LevelPortal.new()
 	foot_back.uid = "portal_town_to_motel"
-	foot_back.prompt_text = "沿雾中公路返回苍白松汽车旅馆"
+	foot_back.prompt_text = "沿雾中公路往回走"
 	foot_back.target_level = "01_motel"
 	foot_back.target_spawn = "from_town"
-	foot_back.travel_toast = "已沿雾中公路返回苍白松汽车旅馆。"
+	foot_back.travel_toast = "沿着雾路回到了苍白松。"
 	foot_back.position = Vector3(0.0, 1.25, 10.2)
 	add_child(foot_back)
 	foot_back.bind_to(self)
@@ -113,10 +113,10 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	var memo := DocumentProp.new()
 	memo.uid = "doc_darkroom_memo"
 	memo.doc_id = "darkroom_memo"
-	memo.doc_title = "照相馆修片与裁切指令"
-	memo.doc_meta = "第2章 · 血红暗房"
-	memo.doc_body = "【视觉归档组内部便笺】\n\n庆功夜合影底片全部重洗：把后排哭泣的家属与矿井坍塌纪念碑全部裁掉，用黑琥珀乳剂补绘笑脸。镇民在镜框里看见的必须是「毫无遗憾的 1988 年秋」。\n\n注：剪断储油井铁链用的矿区液压钳放在暗房工作台上。"
-	memo.prompt_text = "查看《照相馆修片与裁切指令》"
+	memo.doc_title = "暗房便笺"
+	memo.doc_meta = "血红暗房"
+	memo.doc_body = "【归档组内部便笺】\n\n秋夜合影底片全部重洗：后排哭泣的家属与坍塌纪念碑一律裁去，用黑琥珀乳剂补绘笑脸。镜框里只能留下毫无遗憾的 1988 年秋。"
+	memo.prompt_text = "看水槽旁的便笺"
 	memo.position = Vector3(-9.3, 1.07, 4.8)
 	add_child(memo)
 	PropsKit.note(self, memo)
@@ -138,7 +138,7 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	var cutters := PickupItem.new()
 	cutters.uid = "pickup_bolt_cutters"
 	cutters.item_id = "bolt_cutters"
-	cutters.toast_override = "已取得：矿区液压钳（可返回苍白松加油站剪开地下储油井铁链）"
+	cutters.prompt_text = "拿起台上的大铁钳"
 	cutters.position = Vector3(-7.2, 0.92, 8.3)
 	add_child(cutters)
 	PropsKit.bolt_cutters_prop(self, cutters)
@@ -212,8 +212,8 @@ func _build_b1_underground_red_tunnel() -> void:
 	tram_portal.is_tram_station = true
 	tram_portal.station_id = "02_town"
 	tram_portal.required_flag = "tram_powered"
-	tram_portal.prompt_text = "登上矿轨电车（跨图往返）"
-	tram_portal.locked_hint = "矿轨电车尚未通电，请先到东侧变电所合上总闸。"
+	tram_portal.prompt_text = "登上矿轨电车"
+	tram_portal.locked_hint = "车厢里黑漆漆的，轨道上没有电流声。"
 	tram_portal.position = Vector3(-5.2, 1.35, -5.8)
 	add_child(tram_portal)
 	tram_portal.bind_to(self)
@@ -232,9 +232,9 @@ func _build_b1_underground_red_tunnel() -> void:
 	var breaker := Mechanism.new()
 	breaker.uid = "mech_town_tram_breaker"
 	breaker.flag_key = "tram_powered"
-	breaker.active_prompt = "合上地下变电所总闸（恢复矿轨电车供电）"
-	breaker.done_prompt = "全镇矿轨供电已恢复"
-	breaker.activate_toast = "变电所总闸合上——矿轨电车通电，可随时折返苍白松汽车旅馆！"
+	breaker.active_prompt = "合上墙上大闸"
+	breaker.done_prompt = "总闸已合上"
+	breaker.activate_toast = "一阵低沉的电流声顺着矿轨传了出去。"
 	breaker.indicator_mesh = ind
 	breaker.active_material = palette["neon_amber"]
 	breaker.inactive_material = palette["neon_red"]
@@ -254,7 +254,7 @@ func _build_b1_underground_red_tunnel() -> void:
 	var solvent := PickupItem.new()
 	solvent.uid = "pickup_amber_solvent"
 	solvent.item_id = "amber_solvent"
-	solvent.toast_override = "已取得：工业热融溶剂（可折返苍白松 2F 融开 204 室黑琥珀封门）"
+	solvent.prompt_text = "拿起箱上的蓝灰铁罐"
 	solvent.position = Vector3(7.4, 0.945, -10.4)
 	add_child(solvent)
 	PropsKit.solvent_canister_prop(self, solvent)
@@ -264,10 +264,10 @@ func _build_b1_underground_red_tunnel() -> void:
 	var notice := DocumentProp.new()
 	notice.uid = "doc_mining_notice"
 	notice.doc_id = "mining_notice"
-	notice.doc_title = "黑珀镇矿务局紧急通告"
-	notice.doc_meta = "第2章 · B1 地下变电所"
+	notice.doc_title = "墙上通告"
+	notice.doc_meta = "地下通道"
 	notice.doc_body = "【致全体留守镇民与维护班组】\n\n外界矿价崩盘与大裁员已不可逆转，但黑珀镇不会死去。\n凡自愿签署《秋祭永驻协议》者，均由三号洗煤厂统一注浆封存。\n若发现任何试图拆解封层、散发悲观言论之次品，维护员有权立即以铁器镇压并送回深井。"
-	notice.prompt_text = "阅读《黑珀镇矿务局紧急通告》"
+	notice.prompt_text = "看墙上贴着的通告"
 	notice.fixed_fixture = true
 	notice.position = Vector3(10.35, 1.55, 0.2)
 	add_child(notice)

@@ -62,10 +62,11 @@ func _render() -> void:
 	top.add_theme_constant_override("separation", 6)
 	root_col.add_child(top)
 
-	var btn_bag := _mk_btn("携行箱 [I]", func(): pass, "tab", true, Vector2(8, 3))
+	var dev: bool = game.is_dev_mode()
+	var btn_bag := _mk_btn("携行箱 [I]" if dev else "携行箱", func(): pass, "tab", true, Vector2(8, 3))
 	top.add_child(btn_bag)
 	var unread: int = game.state.unread_document_count()
-	var doc_title := "现场档案 [J]" + ((" (%d新)" % unread) if unread > 0 else "")
+	var doc_title := ("现场档案 [J]" if dev else "档案记录") + ((" (%d新)" % unread) if unread > 0 else "")
 	var btn_doc := _mk_btn(doc_title, func():
 		ui.play_ui_sfx("click")
 		game.set_mode("document")
@@ -77,10 +78,11 @@ func _render() -> void:
 	top.add_child(spacer)
 
 	var ev_cnt: int = inv.count_truth_evidence()
-	var stat := PixelTheme.lbl("证物 %d/3  |  电量 %d%%" % [ev_cnt, int(round(game.state.torch_charge))], 12, PixelTheme.AMBER)
+	var stat_txt := ("证物 %d/3  |  电量 %d%%" % [ev_cnt, int(round(game.state.torch_charge))]) if dev else ("手电电量 %d%%" % int(round(game.state.torch_charge)))
+	var stat := PixelTheme.lbl(stat_txt, 12, PixelTheme.AMBER)
 	top.add_child(stat)
 
-	var btn_close := _mk_btn("返回 [Esc]", func():
+	var btn_close := _mk_btn("返回 [Esc]" if dev else "返回", func():
 		ui.play_ui_sfx("click")
 		game.set_mode("play")
 	, "button", false, Vector2(6, 2))
@@ -108,7 +110,7 @@ func _render() -> void:
 
 	# Combine Mode Banner
 	if combine_source != "":
-		var src_name := str(inv.get_def(combine_source).get("name", combine_source))
+		var src_name := inv.display_name(combine_source)
 		var banner := PanelContainer.new()
 		banner.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on", Vector2(6, 2)))
 		var b_row := HBoxContainer.new()
@@ -174,21 +176,21 @@ func _render() -> void:
 
 	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
 
-	# ---- Bottom Live 5-Slot Quickbar Preview ----
+	# ---- Bottom Live 5-Slot Quickbar Preview (1:1 crisp 32x32 icons!) ----
 	var foot := HBoxContainer.new()
-	foot.add_theme_constant_override("separation", 6)
+	foot.add_theme_constant_override("separation", 5)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	root_col.add_child(foot)
 
-	foot.add_child(PixelTheme.lbl("快捷栏 [1-5]：", 12, PixelTheme.SOFT))
+	foot.add_child(PixelTheme.lbl("快捷栏：", 12, PixelTheme.SOFT))
 	for s_i in InventorySystem.HOTBAR_SIZE:
 		var hid: String = inv.hotbar[s_i]
 		var slot_btn := Button.new()
-		slot_btn.custom_minimum_size = Vector2(54, 24)
+		slot_btn.custom_minimum_size = Vector2(54, 34)
 		var is_sel_bound: bool = (selected_id != "" and hid == selected_id)
-		PixelTheme.style_button(slot_btn, "button", 12, is_sel_bound, Vector2(3, 2))
+		PixelTheme.style_button(slot_btn, "button", 12, is_sel_bound, Vector2(3, 1))
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 3)
+		row.add_theme_constant_override("separation", 2)
 		row.alignment = BoxContainer.ALIGNMENT_CENTER
 		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -196,7 +198,7 @@ func _render() -> void:
 		row.add_child(PixelTheme.lbl(str(s_i + 1), 12, PixelTheme.AMBER_HI if is_sel_bound else PixelTheme.DIM))
 		if hid != "":
 			var hdef := inv.get_def(hid)
-			row.add_child(PixelTheme.icon_rect(PixelIcons.get_icon(str(hdef.get("icon", "unknown"))), Vector2(16, 16)))
+			row.add_child(PixelTheme.icon_rect(PixelIcons.get_icon(str(hdef.get("icon", "unknown"))), Vector2(32, 32)))
 		else:
 			row.add_child(PixelTheme.lbl("--", 12, PixelTheme.DIM))
 		slot_btn.pressed.connect(func():
@@ -211,8 +213,9 @@ func _render() -> void:
 		if is_sel_bound:
 			PixelMotion.glint(slot_btn)
 
-	var hint := PixelTheme.lbl("Q/E 切栏 · 1-5 绑定", 12, PixelTheme.DIM)
-	foot.add_child(hint)
+	if dev:
+		var hint := PixelTheme.lbl("Q/E 切栏 · 1-5 绑定", 12, PixelTheme.DIM)
+		foot.add_child(hint)
 
 	if is_instance_valid(first_focus):
 		first_focus.grab_focus()
@@ -306,9 +309,9 @@ func _build_item_slot(id: String) -> Button:
 func _build_examine_pane(parent: VBoxContainer) -> void:
 	var inv: InventorySystem = game.state.inventory
 	if selected_id == "":
-		var empty_lbl := PixelTheme.para(parent, "〔%s〕栏目内暂无物品。" % InventorySystem.TAB_NAMES.get(active_tab, ""), 12, PixelTheme.SOFT)
+		var empty_lbl := PixelTheme.para(parent, "〔%s〕里空着。" % InventorySystem.TAB_NAMES.get(active_tab, ""), 12, PixelTheme.SOFT)
 		empty_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		if active_tab == "evidence":
+		if active_tab == "evidence" and game.is_dev_mode():
 			PixelTheme.para(parent, "折返前期区域，用后期工具打开被黑珀与铁链封锁的地点，找回全部 3 件真实异议证物。", 12, PixelTheme.DIM)
 		return
 
@@ -317,11 +320,11 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	head.add_theme_constant_override("separation", 8)
 	parent.add_child(head)
 
-	# 3x crisp pixel magnifier box (48x48 icon inside 56x56 frame)
+	# Exact 2x crisp pixel magnifier box (64x64 from 32x32 native icon inside 72x72 frame!)
 	var stage := PanelContainer.new()
-	stage.custom_minimum_size = Vector2(56, 56)
+	stage.custom_minimum_size = Vector2(72, 72)
 	stage.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(4, 4)))
-	var big_ic := PixelTheme.icon_rect(PixelIcons.get_icon(str(def.get("icon", "unknown")), inv.is_used(selected_id)), Vector2(48, 48))
+	var big_ic := PixelTheme.icon_rect(PixelIcons.get_icon(str(def.get("icon", "unknown")), inv.is_used(selected_id)), Vector2(64, 64))
 	stage.add_child(big_ic)
 	detailed_icon = big_ic
 	if selected_id == previous_id and previous_back != showing_back:
@@ -339,22 +342,24 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	meta_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(meta_col)
 
-	var code_txt := "%s  //  %s" % [InventorySystem.TAB_CODES.get(active_tab, "ITEM"), str(def.get("source", "未知来源"))]
-	meta_col.add_child(PixelTheme.lbl(code_txt, 12, PixelTheme.BRASS))
-	meta_col.add_child(PixelTheme.lbl(str(def.get("name", selected_id)), 12, PixelTheme.AMBER_HI))
+	var dev_m: bool = game.is_dev_mode()
+	var code_txt := ("%s  //  %s" % [InventorySystem.TAB_CODES.get(active_tab, "ITEM"), str(def.get("source", ""))]) if dev_m else str(def.get("source", ""))
+	if code_txt != "":
+		meta_col.add_child(PixelTheme.lbl(code_txt, 12, PixelTheme.BRASS))
+	meta_col.add_child(PixelTheme.lbl(inv.display_name(selected_id), 12, PixelTheme.AMBER_HI))
 
 	var tags := ""
 	var hslot: int = inv.hotbar.find(selected_id)
 	if hslot >= 0:
 		tags += "[快捷栏 %d] " % (hslot + 1)
 	if inv.is_used(selected_id):
-		tags += "[已归档] "
-	if bool(def.get("truth_evidence", false)):
+		tags += "[已用过] "
+	if dev_m and bool(def.get("truth_evidence", false)):
 		tags += "[关键真相证物] "
 	if bool(inv.examined.get(selected_id, false)):
-		tags += "[已细看] "
+		tags += "[已翻看] "
 	if tags != "":
-		meta_col.add_child(PixelTheme.lbl(tags.strip_edges(), 12, PixelTheme.GREEN_OK if not bool(def.get("truth_evidence", false)) else PixelTheme.BLOOD_HI))
+		meta_col.add_child(PixelTheme.lbl(tags.strip_edges(), 12, PixelTheme.GREEN_OK if not (dev_m and bool(def.get("truth_evidence", false))) else PixelTheme.BLOOD_HI))
 
 	PixelTheme.hrule(parent, PixelTheme.BRASS_DK, 1)
 
@@ -479,8 +484,8 @@ func handle_key(code: Key) -> bool:
 	return false
 
 func _flip(icon: TextureRect) -> void:
-	# Squeeze around the center of the paper and expose the reverse in two beats.
-	icon.pivot_offset = Vector2(24, 24)
+	# Squeeze around the center of the icon and expose the reverse in two beats.
+	icon.pivot_offset = Vector2(32, 32)
 	icon.flip_h = not showing_back
 	var t := icon.create_tween().set_trans(Tween.TRANS_SINE)
 	t.tween_property(icon, "scale:x", 0.04, 0.11)
@@ -493,16 +498,16 @@ func _merge(a: String, b: String) -> void:
 	dest.modulate.a = 0.0
 	for id: String in [a, b]:
 		var def: Dictionary = game.state.inventory.get_def(id)
-		var piece := PixelTheme.icon_rect(PixelIcons.get_icon(def.icon), Vector2(40, 40))
+		var piece := PixelTheme.icon_rect(PixelIcons.get_icon(def.icon), Vector2(56, 56))
 		var layer := Control.new()
 		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dest.get_parent().add_child(layer)
 		layer.add_child(piece)
 		piece.position.y = 4
-		piece.pivot_offset = Vector2(24, 24)
-		var dx := -42.0 if id == "photo_left" else 42.0
+		piece.pivot_offset = Vector2(28, 28)
+		var dx := -46.0 if id == "photo_left" else 46.0
 		var t := piece.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-		t.tween_method(func(f: float): piece.position.x = round(4.0+dx*f), 1.0, 0.0, 0.29)
+		t.tween_method(func(f: float): piece.position.x = round(4.0 + dx * f), 1.0, 0.0, 0.29)
 		t.tween_callback(layer.queue_free)
 	var reveal := dest.create_tween()
 	reveal.tween_interval(0.28)

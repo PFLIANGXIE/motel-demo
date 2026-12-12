@@ -66,25 +66,34 @@ func unregister_interactable(node: Node) -> void:
 func pick_interactable(origin: Vector3, direction: Vector3) -> Node:
 	var best: Node = null
 	var best_score := -1.0
+	var space := get_world_3d().direct_space_state
 	for node in interactables:
 		if not is_instance_valid(node):
 			continue
 		if node.has_method("is_interactable") and not node.is_interactable(game):
 			continue
 		var target_pos: Vector3 = node.get_focus_point() if node.has_method("get_focus_point") else (node as Node3D).global_position
-		var reach: float = float(node.reach) if "reach" in node else 2.7
+		var reach: float = (float(node.reach) if "reach" in node else 2.85) + 0.35
 		var diff := target_pos - origin
 		var dist := diff.length()
 		if dist > reach or dist < 0.04:
 			continue
 		var alignment := direction.dot(diff / dist)
-		if alignment < (0.80 if dist < 1.1 else 0.935):
+		var min_dot := 0.62 if dist < 1.05 else (0.78 if dist < 1.95 else 0.86)
+		if alignment < min_dot:
 			continue
-		var query := PhysicsRayQueryParameters3D.create(origin, target_pos, 1)
-		var obstruction := get_world_3d().direct_space_state.intersect_ray(query)
-		if not obstruction.is_empty() and Vector3(obstruction.position).distance_to(target_pos) > 0.28:
+		# Check direct LOS to target AND a slight +0.16m lift so desk edges never block tabletop pickups.
+		var clear := false
+		for probe: Vector3 in [target_pos, target_pos + Vector3(0.0, 0.16, 0.0)]:
+			var query := PhysicsRayQueryParameters3D.create(origin, probe, 1)
+			var hit := space.intersect_ray(query)
+			if hit.is_empty() or Vector3(hit.position).distance_to(target_pos) <= 0.42:
+				clear = true
+				break
+		if not clear:
 			continue
-		var score := alignment - dist * 0.018
+		# Strongly prefer what is closest to the screen center while staying effortless on nearby props.
+		var score := alignment * 1.45 - dist * 0.055
 		if score > best_score:
 			best_score = score
 			best = node

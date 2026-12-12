@@ -32,7 +32,8 @@ func build(owner_game) -> void:
 	serial.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	header.add_child(serial)
 	PixelTheme.hrule(col, PixelTheme.BRASS_DK)
-	col.add_child(PixelTheme.lbl(lock.inscription, 12, PixelTheme.INK))
+	if lock.inscription != "":
+		col.add_child(PixelTheme.lbl(lock.inscription, 12, PixelTheme.SOFT))
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
@@ -123,5 +124,6 @@ func _refresh(error := "") -> void:
 	for i in 4:
 		slots[i].text = digits[i] if i < digits.length() else ("_" if i == digits.length() else "·")
 		slots[i].modulate.a = 0.4 if i > digits.length() else 1.0
-	message.text = error if error != "" else "数字键输入   /   回车开锁"
+	var idle_hint := "数字键输入   /   回车开锁" if game.is_dev_mode() else ""
+	message.text = error if error != "" else idle_hint
 	message.add_theme_color_override("font_color", PixelTheme.BLOOD_HI if error != "" else PixelTheme.SOFT)

@@ -50,11 +50,12 @@ func _highway() -> void:
 	portal.required_item = "motel_gate_key"
 	portal.required_flag = "highway_power"
 	portal.barrier = gate_lamp.get_meta("arm")
-	portal.prompt_text = "检查 47 号公路道闸"
-	portal.locked_hint = "双重锁。值班亭接通电源，再用经理保险柜里的 GATE-01。"
+	portal.prompt_text = "检查道闸机箱"
+	portal.locked_hint = "机箱毫无动静，道闸铁杆纹丝不动。"
+	portal.item_locked_hint = "黄灯亮着，但铜锁孔紧咬着，没有钥匙开不了。"
 	portal.target_level = "02_town"
 	portal.target_spawn = "from_motel"
-	portal.travel_toast = "穿过公路道闸，抵达锈铁老街。"
+	portal.travel_toast = "穿过了雾中的公路道闸。"
 	bind(portal, "portal_motel_highway_gate", Vector3(9.75, 1.25, -15.06))
 
 func _shop() -> void:
@@ -63,22 +64,22 @@ func _shop() -> void:
 		{"ceiling": "beams", "chamfer": 0.36, "ext": {"w": "brick"}})
 	PropsKit.plate(w, Vector3(13.82, 2.94, -3.87), -PI/2, "便利店  /  24 H", 2.35)
 	w.facade_dressing("x", 14, -2.95, 1.74, 0, 3.47, -1)
-	door("store", Vector3(14, 0, -3.87), Vector3.BACK, 1, "推开便利店木门")
+	door("store", Vector3(14, 0, -3.87), Vector3.BACK, 1, "推开木门")
 	for x: float in [15.78, 18.04]:
 		PropsKit.shelf(w, Vector3(x, 0, 1.27), PI, "market")
 	PropsKit.shelf(w, Vector3(20.44, 0, -3.94), -PI/2, "market")
 	PropsKit.reception_counter(w, Vector3(17.0, 0, -0.94), -PI/2, 2.74)
 	w.strip(Vector3(17.65, 3.03, -3.05), Color("b2dee1"), 7.7)
 	PropsKit.desk_lamp(w, Vector3(16.1, 1.135, -1.07), Color("fbb769"))
-	doc("dispatch", Vector3(17.0, 1.135, -1.14), "便利店收货单", "47 号公路",
-		"10 月 17 日　道闸备用件一箱，先放在店里。用撬棍起钉，熔断器装到北边值班亭墙上。\n\n昨夜有人拿走了旧的那只，说他看见自己的车从公路那头开回来，驾驶座上却空着。")
+	doc("dispatch", Vector3(17.0, 1.135, -1.14), "柜台收货单", "便利店",
+		"10 月 17 日　道闸备用瓷管熔断器一箱，先搁在货架旁。值班亭墙上的旧芯昨夜被人拆走了。\n\n那人临走时念叨，说看见自己的车从雾里开回来，驾驶座却是空的。", "paper", "看台上的收货单")
 	PropsKit.plate(w, Vector3(17.3, 2.84, -5.84), 0, "值班亭  /  电源", 1.88)
 	var lid := PropsKit.crate(w, Vector3(19.73, 0, -1.16))
 	PropsKit.plate(w, Vector3(20.84, 1.36, -1.16), -PI/2, "GATE-01")
 	w.light(Vector3(19.33, 1.82, -1.48), Color("ffb055"), 1.18, 4.65)
-	var pry := mechanism("pry_store", Vector3(19.73, 0.7, -1.16), "store_open", "撬开道闸备件箱", "钉板松了。箱里有一只瓷管和两节干电池。")
+	var pry := mechanism("pry_store", Vector3(19.73, 0.7, -1.16), "store_open", "撬开钉死的木箱", "钉板松脱了。")
 	pry.required_item = "crowbar"
-	pry.locked_hint = "钉死了。接待处拱门边有一根工业撬棍。"
+	pry.locked_hint = "木箱钉得很死，徒手抠不开。"
 	strike_target(pry, Vector3(1.26, 0.2, 0.86))
 	var fuse := pickup("pickup_main_fuse", "main_fuse", Vector3(19.62, 0.517, -1.26))
 	var cells := pickup("pickup_store_battery", "dry_battery", Vector3(19.75, 0.517, -0.93), 2)
@@ -88,15 +89,15 @@ func _shop() -> void:
 		{"w": [window(-8.6, 2.5)], "s": [opening(17.3)], "n": [window(15.86, 2.02)]},
 		{"ceiling": "coffered", "trim_only": ["s"], "ext": {"w": "brick", "n": "brick"}})
 	w.facade_dressing("x", 14, -10.9, -6.09, 0, 3.52, -1)
-	door("booth", Vector3(17.3, 0, -6), Vector3.RIGHT, 1, "进入公路值班亭", true)
+	door("booth", Vector3(17.3, 0, -6), Vector3.RIGHT, 1, "推开铁门", true)
 	PropsKit.desk(w, Vector3(15.11, 0, -8.72), PI/2, "steel")
 	PropsKit.desk_lamp(w, Vector3(15.24, 0.82, -8.22))
 	PropsKit.rotary_phone(w, Vector3(15.25, 0.82, -9.22), PI/2)
 	PropsKit.vintage_wood_chair(w, Vector3(16.19, 0, -8.76), -PI/2)
 	PropsKit.plate(w, Vector3(19.93, 1.76, -10.84), 0, "47  /  主回路", 1.25)
 	var lamp := PropsKit.breaker_cabinet(w, Vector3(18.65, 1.41, -10.86))
-	var power := mechanism("highway_breaker", Vector3(18.65, 1.42, -10.47), "highway_power", "给道闸配电箱装入熔断器", "北边道闸的灯亮了。还要 GATE-01。", lamp)
-	consume(power, "main_fuse", "空着一对铜夹。主熔断器在隔壁便利店的钉箱里。")
+	var power := mechanism("highway_breaker", Vector3(18.65, 1.42, -10.47), "highway_power", "检查墙上闸盒", "卡上瓷管后，窗外道闸的黄灯亮了起来。", lamp)
+	consume(power, "main_fuse", "闸盒里空着一对铜夹，回路断着。")
 	var mounted := PropsKit.mount(w, Vector3(18.65, 1.22, -10.54))
 	PropsKit.fuse(w, mounted)
 	mounted.visible = state.get_flag("highway_power")
@@ -139,9 +140,9 @@ func _trench() -> void:
 	var gate := PropsKit.chain_gate(w, Vector3(20.9, -1.45, 5.4))
 	var d := LockedDoor.new()
 	d.required_item = "bolt_cutters"
-	d.prompt_text = "检查储油井铁栅"
-	d.locked_hint = "重型矿链锁死了铁栅。到老街找矿区液压钳。"
-	d.unlock_toast = "锈链落在地沟里。井下传来水滴声。"
+	d.prompt_text = "检查铁链锁住的铁栅"
+	d.locked_hint = "生锈的粗铁链绕了好几圈，徒手掰不开。"
+	d.unlock_toast = "锈链应声断在地沟里。"
 	d.unlock_flag = "motel_oil_pit_opened"
 	var block := StaticBody3D.new()
 	w.add_child(block)
@@ -156,8 +157,8 @@ func _trench() -> void:
 	PropsKit.desk(w, Vector3(24.68, -1.45, 7.25), PI, "steel")
 	PropsKit.desk_lamp(w, Vector3(25.38, -0.63, 7.09), Color("efaf58"))
 	w.light(Vector3(23.08, 0.79, 5.22), Color("77b2ba"), 1.65, 6.5)
-	doc("oil_pit_escape", Vector3(24.66, -0.625, 7.12), "逃离黑珀镇失败记录", "储油井",
-		"十月十八日凌晨，三辆车冲过 47 号公路的雾墙。四十分钟后，我们从南口绕回了苍白松。\n\n我把油放干，拿粉笔在轮胎上画了一道。天一亮，油箱满了，白线还在。\n\n司机说，要带走那三件他们不肯登记的东西。录音、退信和一只表。", "folder")
+	doc("oil_pit_escape", Vector3(24.66, -0.625, 7.12), "油井下的手记", "地下储油井",
+		"十月十八日凌晨，三辆车冲过 47 号公路的浓雾。四十分钟后，我们还是从南口绕回了苍白松。\n\n我放干油箱，拿粉笔在胎壁画了一道白杠。天亮时油箱又满了，白杠还在。\n\n老司机说，除非找齐那三件他们不肯登记的东西——磁带、退信，还有一只表。", "folder", "翻看桌上的纸夹")
 	pickup("pickup_oil_cells", "dry_battery", Vector3(24.05, -0.625, 7.15), 2)
 
 func _tram() -> void:
@@ -174,6 +175,6 @@ func _tram() -> void:
 	tram.is_tram_station = true
 	tram.station_id = "01_motel"
 	tram.required_flag = "tram_powered"
-	tram.prompt_text = "呼叫支线电车"
-	tram.locked_hint = "线路断电。老街变电所的总闸还没合上。"
+	tram.prompt_text = "检查站台操作台"
+	tram.locked_hint = "仪表盘漆黑一片，听不到一点电流声。"
 	bind(tram, "tram_motel_stop", Vector3(6.9, 1.36, 11.04))

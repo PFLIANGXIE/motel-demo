@@ -159,7 +159,8 @@ func _build_title() -> void:
 	_menu_btn(left, "离开雾区", game.quit_game)
 
 	# Bottom-left retro terminal footer
-	var stamp := PixelTheme.lbl("MAINT. TERMINAL #07  ·  560×315 RETRO CRT  ·  [F11] 全屏", 12, PixelTheme.DIM)
+	var mode_tag := "开发者模式" if game.is_dev_mode() else "游玩者模式"
+	var stamp := PixelTheme.lbl("AMBERFALL  ·  %s [F9]  ·  [F11] 全屏" % mode_tag, 12, PixelTheme.DIM)
 	stamp.anchor_left = 0.0
 	stamp.anchor_top = 1.0
 	stamp.anchor_bottom = 1.0
@@ -194,15 +195,18 @@ func _build_sheet(kicker: String, heading: String, width := 330) -> VBoxContaine
 	return col
 
 func _build_pause() -> void:
-	var c := _build_sheet("AMBERFALL // 巡检暂停", "暂停菜单", 324)
-	var keys_panel := PanelContainer.new()
-	keys_panel.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(8, 6)))
-	c.add_child(keys_panel)
-	PixelTheme.para(keys_panel, "WASD 移动 · Shift 快走 · E 交互 · F 手电\n1-5 快捷栏 · 左键 挥击 · I 携行箱 · J 档案", 12, PixelTheme.SOFT)
+	var c := _build_sheet("AMBERFALL // 暂停", "暂停", 324)
+	if game.is_dev_mode():
+		var keys_panel := PanelContainer.new()
+		keys_panel.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(8, 6)))
+		c.add_child(keys_panel)
+		PixelTheme.para(keys_panel, "WASD 移动 · Shift 快走 · E 交互 · F 手电\n1-5 快捷栏 · 左键 挥击 · I 携行箱 · J 档案 · F9 切模式", 12, PixelTheme.SOFT)
 
 	_menu_btn(c, "继续探索 [Esc]", func(): game.set_mode("play"), true)
-	_menu_btn(c, "打开携行箱 [I]", func(): game.set_mode("inventory"))
-	_menu_btn(c, "查阅现场档案 [J]", func(): game.set_mode("document"))
+	var mode_caption := "当前模式：开发者（完整提示）[F9]" if game.is_dev_mode() else "当前模式：游玩者（极简沉浸）[F9]"
+	_menu_btn(c, mode_caption, func(): game.toggle_dev_mode())
+	_menu_btn(c, "携行箱 [I]", func(): game.set_mode("inventory"))
+	_menu_btn(c, "档案记录 [J]", func(): game.set_mode("document"))
 	_menu_btn(c, "系统设置", func():
 		settings_return_mode = "pause"
 		game.set_mode("settings")
@@ -224,6 +228,11 @@ func _build_settings() -> void:
 	_add_slider_row(c, "环境音量", "amb_vol", 0.0, 1.0, 0.05)
 
 	PixelTheme.hrule(c, PixelTheme.BRASS_DK, 1)
+	var mode_name := "开发者模式（完整 UI 与调试提示）" if game.is_dev_mode() else "游玩者模式（极简沉浸，隐藏提示）"
+	_menu_btn(c, "体验模式 [F9]：" + mode_name, func():
+		game.state.settings["dev_mode"] = not game.is_dev_mode()
+		show_mode("settings")
+	)
 	var idx := clampi(int(game.state.settings.get("pixel_preset", 1)), 0, game.PIXEL_PRESETS.size() - 1)
 	var pname: String = game.PIXEL_PRESETS[idx]["name"]
 	_menu_btn(c, "全局复古像素画质：" + pname, func():
@@ -323,6 +332,16 @@ func flash_hotbar(slot: int) -> void:
 func mark_hotbar_dirty() -> void:
 	if is_instance_valid(play_hud):
 		play_hud.mark_dirty()
+
+func wake_hotbar() -> void:
+	if is_instance_valid(play_hud):
+		play_hud.wake_hotbar()
+
+func refresh_play_style() -> void:
+	if is_instance_valid(play_hud):
+		play_hud.mark_dirty()
+	if game.mode != "play":
+		show_mode(game.mode)
 
 func inventory_cancel() -> bool:
 	if is_instance_valid(backpack_view):

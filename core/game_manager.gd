@@ -153,6 +153,18 @@ func set_mode(next: String) -> void:
 		focused_node = null
 	hud.show_mode(next)
 
+func is_dev_mode() -> bool:
+	return state != null and bool(state.settings.get("dev_mode", false))
+
+func toggle_dev_mode() -> void:
+	state.settings["dev_mode"] = not is_dev_mode()
+	if verify_dir == "" and frames_dir == "":
+		state.save_settings(settings_file)
+	audio.sound("switch", -18.0, 1.25 if is_dev_mode() else 0.9)
+	if is_instance_valid(hud):
+		hud.refresh_play_style()
+		hud.toast("已切换：开发者模式（完整提示与调试）[F9]" if is_dev_mode() else "已切换：游玩者模式（沉浸无提示）[F9]", 2.4)
+
 func start_new_game() -> void:
 	state.reset_new_game("01_motel")
 	state.unlock_station("01_motel")
@@ -163,7 +175,8 @@ func start_new_game() -> void:
 	levels.load_level("01_motel", "default")
 	set_mode("play")
 	persist()
-	hud.toast("WASD 移动 · E 交互 · F 手电 · 1-5 快捷栏 · I 携行箱 · J 档案 · Esc 暂停", 6.0)
+	if is_dev_mode():
+		hud.toast("WASD 移动 · E 交互 · F 手电 · 1-5 快捷栏 · I 携行箱 · J 档案 · F9 切模式 · Esc 暂停", 5.5)
 
 func resume_game() -> void:
 	var data := state.read_save_dict(save_file)
@@ -223,8 +236,10 @@ func hotbar_select(slot: int) -> void:
 		return
 	var id: String = inv.hotbar[slot]
 	if id == "":
-		hud.toast("快捷栏 [%d] 为空 —— 在携行箱 [I] 中选中物品后按数字键绑定" % (slot + 1), 2.6)
-		audio.sound("switch", -20, 0.7)
+		if is_dev_mode():
+			hud.toast("快捷栏 [%d] 为空 —— 在携行箱 [I] 中选中物品后按数字键绑定" % (slot + 1), 2.4)
+		audio.sound("switch", -22, 0.7)
+		hud.flash_hotbar(slot)
 		return
 	inv.selected_slot = slot
 	var def := inv.get_def(id)
@@ -244,7 +259,8 @@ func hotbar_select(slot: int) -> void:
 			player.equip("empty", false)
 			held_item = id
 			audio.sound("equip", -18, 1.1)
-			hud.toast("取出：%s —— 对准目标按 E 使用" % str(def.get("name", id)), 2.6)
+			if is_dev_mode():
+				hud.toast("取出：%s —— 对准目标按 E 使用" % inv.display_name(id), 2.4)
 	hud.flash_hotbar(slot)
 
 func use_item(id: String) -> void:
@@ -262,17 +278,20 @@ func use_item(id: String) -> void:
 	match str(def.get("use", "")):
 		"battery":
 			if state.torch_charge >= 99.0:
-				hud.toast("手电电量已满，暂时不需要更换电池。", 2.4)
+				hud.toast("手电还有电。" if not is_dev_mode() else "手电电量已满，暂时不需要更换电池。", 2.2)
 				return
 			inv.remove_item(id, 1)
 			state.torch_charge = 100.0
 			player.reach_for_target("dry_battery")
 			PixelMotion.glint(hud.play_hud.torch_panel, Color(1.2, 2.2, 1.15))
 			audio.sound("switch", -12, 1.2)
-			hud.toast("换上干电池 —— 手电电量恢复至 100%%（剩余 %d 节）" % inv.count_of(id), 3.0)
+			hud.toast("换上了新电池。" if not is_dev_mode() else ("换上干电池 —— 手电电量恢复至 100%%（剩余 %d 节）" % inv.count_of(id)), 2.6)
 			persist()
 		_:
-			hud.toast("「%s」无法直接使用 —— 对准对应目标按 E 时会自动使用。" % str(def.get("name", id)), 3.0)
+			if is_dev_mode():
+				hud.toast("「%s」无法直接使用 —— 对准对应目标按 E 时会自动使用。" % inv.display_name(id), 2.8)
+			else:
+				hud.toast("眼下派不上用场。", 2.0)
 
 func examine_item(id: String) -> void:
 	var inv := state.inventory
@@ -283,8 +302,10 @@ func examine_item(id: String) -> void:
 	var def := inv.get_def(id)
 	var doc_key := str(def.get("examine_doc", ""))
 	if first and doc_key != "" and not state.documents.has(doc_key):
-		state.collect_document(doc_key, "《%s》背面题字" % str(def.get("name", id)), "物品检视 · %s" % str(def.get("source", "")), str(def.get("back", "")))
-		hud.toast("检视发现新线索 —— 已记入档案 [J]", 3.0)
+		var doc_title := str(def.get("examine_doc_title", "《%s》背面字迹" % inv.display_name(id)))
+		state.collect_document(doc_key, doc_title, str(def.get("source", "")), str(def.get("back", "")))
+		if is_dev_mode():
+			hud.toast("检视发现新线索 —— 已记入档案 [J]", 2.8)
 	audio.sound("equip", -20, 1.3)
 	persist()
 
@@ -306,11 +327,13 @@ func toggle_torch() -> void:
 		return
 	if not player.lamp_on and state.torch_charge <= 0.0:
 		audio.sound("switch", -16, 0.6)
-		hud.toast("手电没电了 —— 打开携行箱〔补给〕使用干电池。", 3.0)
+		hud.toast("电池耗尽了。" if not is_dev_mode() else "手电没电了 —— 打开携行箱〔补给〕使用干电池。", 2.8)
 		return
 	player.lamp_on = not player.lamp_on
 	player.switch_lamp()
 	audio.sound("switch", -14)
+	if is_instance_valid(hud):
+		hud.wake_hotbar()
 
 func _update_torch(delta: float) -> void:
 	if not player.lamp_on:
@@ -329,7 +352,7 @@ func _update_torch(delta: float) -> void:
 		player.lamp_on = false
 		player.torch.visible = false
 		audio.sound("switch", -14, 0.55)
-		hud.toast("手电闪了两下，熄灭了。需要更换干电池。", 3.4)
+		hud.toast("手电闪了两下，灭了。" if not is_dev_mode() else "手电闪了两下，熄灭了。需要更换干电池。", 3.0)
 
 func open_tram_menu() -> void:
 	set_mode("tram")
@@ -390,6 +413,10 @@ func _input(event: InputEvent) -> void:
 	if code == KEY_F11:
 		var win := get_window()
 		win.mode = Window.MODE_WINDOWED if win.mode == Window.MODE_FULLSCREEN else Window.MODE_FULLSCREEN
+		get_viewport().set_input_as_handled()
+		return
+	if code == KEY_F9:
+		toggle_dev_mode()
 		get_viewport().set_input_as_handled()
 		return
 	match mode:

@@ -74,7 +74,10 @@ func _render() -> void:
 	hdr.add_child(PixelTheme.lbl("电网：已连通", 12, PixelTheme.GREEN_OK))
 
 	PixelTheme.hrule(col, PixelTheme.BRASS_DK, 1)
-	PixelTheme.para(col, "选择已通电的矿轨站点发车。折返前期区域可使用后期取得的工具解封黑珀与铁链封锁点。", 12, PixelTheme.SOFT)
+	if game.is_dev_mode():
+		PixelTheme.para(col, "选择已通电的矿轨站点发车。折返前期区域可使用后期取得的工具解封黑珀与铁链封锁点。", 12, PixelTheme.SOFT)
+	else:
+		PixelTheme.para(col, "绿灯站点已通电，可发车前往。", 12, PixelTheme.SOFT)
 
 	# Schematic horizontal rail & 4 station cards
 	var rail_box := PanelContainer.new()
@@ -133,12 +136,15 @@ func _render() -> void:
 
 		var left := _anomalies_left(st_id)
 		if unlocked:
-			if left > 0:
-				cc.add_child(PixelTheme.lbl("封存异常 ×%d" % left, 12, PixelTheme.BLOOD_HI))
-			elif left == 0:
-				cc.add_child(PixelTheme.lbl("巡检完成", 12, PixelTheme.GREEN_OK))
+			if game.is_dev_mode():
+				if left > 0:
+					cc.add_child(PixelTheme.lbl("封存异常 ×%d" % left, 12, PixelTheme.BLOOD_HI))
+				elif left == 0:
+					cc.add_child(PixelTheme.lbl("巡检完成", 12, PixelTheme.GREEN_OK))
+			else:
+				cc.add_child(PixelTheme.lbl("通电运行", 12, PixelTheme.GREEN_OK))
 		else:
-			cc.add_child(PixelTheme.lbl("线路封锁", 12, PixelTheme.DIM))
+			cc.add_child(PixelTheme.lbl("断电", 12, PixelTheme.DIM))
 
 		var b := Button.new()
 		b.text = "当前位置" if is_here else ("发车前往" if unlocked else "未开放")

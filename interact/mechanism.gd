@@ -8,6 +8,7 @@ var one_shot := true
 var required_item := ""
 var required_flag := ""
 var locked_hint := "缺少必要的工具或部件。"
+var flag_locked_hint := ""
 var active_prompt := "操作机关"
 var done_prompt := "已启用"
 var activate_toast := "机关已启动。"
@@ -38,10 +39,13 @@ func get_prompt(game) -> String:
 func interact(game) -> void:
 	if not enabled:
 		return
-	if (required_item != "" and not game.state.inventory.has_item(required_item)) or (required_flag != "" and not game.state.get_flag(required_flag)):
+	var missing_flag: bool = required_flag != "" and not bool(game.state.get_flag(required_flag, false))
+	var missing_item: bool = required_item != "" and not bool(game.state.inventory.has_item(required_item))
+	if missing_flag or missing_item:
 		InteractionMotion.blocked(self, game)
 		game.audio.sound("switch", -15, 0.72)
-		game.hud.toast(locked_hint, 3.2)
+		var msg := flag_locked_hint if (missing_flag and flag_locked_hint != "") else locked_hint
+		game.hud.toast(msg, 3.0)
 		return
 	var next_val := true
 	if not one_shot and flag_key != "":

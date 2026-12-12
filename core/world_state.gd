@@ -25,6 +25,7 @@ var settings := {
 	"amb_vol": 0.85,
 	"fov": 74.0,
 	"pixel_preset": 1, # 0=480x270, 1=560x315 (default), 2=640x360, 3=Off
+	"dev_mode": false, # false=游玩者模式（沉浸极简）, true=开发者模式（完整UI与调试提示）
 }
 
 func reset_new_game(start_level := "01_motel") -> void:

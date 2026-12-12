@@ -53,17 +53,23 @@ func door(id: String, p: Vector3, along: Vector3, swing: float, label: String, s
 	bind(d, id, p + Vector3.UP * 1.26)
 	return d
 
-func doc(id: String, p: Vector3, title: String, place: String, body: String, style := "paper") -> DocumentProp:
+func doc(id: String, p: Vector3, title: String, place: String, body: String, style := "paper", look_prompt := "") -> DocumentProp:
 	var note := DocumentProp.new()
 	note.doc_id = id
 	note.fixed_fixture = style == "fixture"
 	note.doc_title = title
-	note.doc_meta = "第1章 · " + place
+	note.doc_meta = place
 	note.doc_body = body
-	# Keep previously collected stage A clues consistent with the current rooms.
 	if state.documents.has(id):
 		state.collect_document(id, title, note.doc_meta, body)
-	note.prompt_text = "查看《" + title + "》"
+	if look_prompt != "":
+		note.prompt_text = look_prompt
+	else:
+		match style:
+			"ledger": note.prompt_text = "翻开硬皮本"
+			"folder": note.prompt_text = "翻看牛皮纸夹"
+			"fixture": note.prompt_text = "凑近细看"
+			_: note.prompt_text = "看桌上的纸页"
 	bind(note, "doc_" + id, p)
 	match style:
 		"ledger": PropsKit.ledger_book(w, note)
@@ -81,14 +87,16 @@ func pickup(id: String, item: String, p: Vector3, amount := 1) -> PickupItem:
 			PropsKit.crowbar_world_prop(w, node)
 			node.auto_equip = true
 		"dry_battery": PropsKit.dry_battery_prop(w, node, amount)
-		"room_101_key", "motel_gate_key": PropsKit.brass_key_prop(w, node, "red" if item == "motel_gate_key" else "enamel_green")
+		"room_101_key", "motel_gate_key", "boiler_key":
+			var tag := "red" if item == "motel_gate_key" else ("steel" if item == "boiler_key" else "enamel_green")
+			PropsKit.brass_key_prop(w, node, tag)
 		"photo_left", "photo_right": PropsKit.torn_photo_prop(w, node, 1.0 if item == "photo_left" else -1.0)
 		"laundry_token": PropsKit.token(w, node)
 		"main_fuse": PropsKit.fuse(w, node)
 		"oath_tape":
 			PropsKit.cassette_recorder_prop(w, node)
 			node.set_flag_on_pickup = "truth_evidence_oath"
-			node.toast_override = "回收证物《维护员誓词与异议录音》· 翻面听取证词"
+			node.toast_override = "从录音机里退出了这盘沉甸甸的磁带。"
 	return node
 
 func mechanism(id: String, p: Vector3, flag: String, label: String, toast: String, lamp: MeshInstance3D = null) -> Mechanism:
@@ -152,8 +160,8 @@ func cache(id: String, p: Vector3, label: String, lid: Node3D, contents: Array) 
 	var d := LockedDoor.new()
 	d.required_item = "bolt_cutters"
 	d.prompt_text = label
-	d.locked_hint = "链节上打着矿区钢印。得从老街带回液压钳。"
-	d.unlock_toast = "铁链断了。夹层里还有一份没被收走的记录。"
+	d.locked_hint = "箱扣缠着生锈的粗铁链，徒手扯不开。"
+	d.unlock_toast = "锈链应声剪断了。"
 	d.configure_body(null, lid)
 	bind(d, id, p)
 	for node: Interactable in contents:

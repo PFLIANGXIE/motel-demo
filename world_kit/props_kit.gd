@@ -966,8 +966,9 @@ static func carried_item(w: BaseLevel, glove: Node3D, id: String) -> Node3D:
 			item.scale = Vector3.ONE*0.57
 			item.rotation.z = 0.21
 			item.position += Vector3(-0.038, -0.064, 0)
-		"room_101_key", "motel_gate_key":
-			brass_key_prop(w, item, "red" if id == "motel_gate_key" else "enamel_green")
+		"room_101_key", "motel_gate_key", "boiler_key":
+			var tag := "red" if id == "motel_gate_key" else ("steel" if id == "boiler_key" else "enamel_green")
+			brass_key_prop(w, item, tag)
 			item.rotation = Vector3(1.24, 0.45, 1.13)
 			item.position += item.basis.x*0.081
 		"laundry_token":

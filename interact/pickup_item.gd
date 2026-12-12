@@ -15,8 +15,8 @@ func sync_state(game) -> void:
 func get_prompt(game) -> String:
 	if prompt_text != "" and prompt_text != "检查":
 		return prompt_text
-	var def: Dictionary = game.state.inventory.get_def(item_id)
-	return "拾取 " + str(def.get("name", item_id)) + (" ×%d" % amount if amount > 1 else "")
+	var inv = game.state.inventory
+	return "拾起 " + inv.display_name(item_id) + (" ×%d" % amount if amount > 1 else "")
 
 func interact(game) -> void:
 	if not enabled:
@@ -35,12 +35,17 @@ func interact(game) -> void:
 		game.equip_hand(str(def.get("hand_id", "")))
 	else:
 		game.audio.sound("equip", -14)
-	var msg := toast_override if toast_override != "" else ("已获得：" + str(def.get("name", item_id)) + (" ×%d" % amount if amount > 1 else ""))
-	var tab_name: String = InventorySystem.TAB_NAMES.get(inv.tab_of(item_id), "")
-	if slot >= 0:
-		msg += "  ·  已放入快捷栏 [%d]" % (slot + 1)
-	elif tab_name != "":
-		msg += "  ·  收入携行箱〔%s〕" % tab_name
-	game.hud.toast(msg, 3.6)
+	var label: String = inv.display_name(item_id)
+	var msg := ""
+	if game.is_dev_mode():
+		msg = toast_override if toast_override != "" else ("已获得：" + label + (" ×%d" % amount if amount > 1 else ""))
+		var tab_name: String = InventorySystem.TAB_NAMES.get(inv.tab_of(item_id), "")
+		if slot >= 0:
+			msg += "  ·  已放入快捷栏 [%d]" % (slot + 1)
+		elif tab_name != "":
+			msg += "  ·  收入携行箱〔%s〕" % tab_name
+	else:
+		msg = toast_override if toast_override != "" else ("拿起了%s。" % label)
+	game.hud.toast(msg, 3.0 if game.is_dev_mode() else 2.2)
 	game.hud.notify_item(item_id)
 	game.persist()
