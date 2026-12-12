@@ -10,6 +10,9 @@ var selected_id := ""
 var showing_back := false
 var combine_source := ""
 var first_focus: Button = null
+var detailed_icon: TextureRect
+var previous_id := ""
+var previous_back := false
 
 func build(owner_game, owner_ui) -> Control:
 	game = owner_game
@@ -205,6 +208,8 @@ func _render() -> void:
 				_render()
 		)
 		foot.add_child(slot_btn)
+		if is_sel_bound:
+			PixelMotion.glint(slot_btn)
 
 	var hint := PixelTheme.lbl("Q/E 切栏 · 1-5 绑定", 12, PixelTheme.DIM)
 	foot.add_child(hint)
@@ -221,6 +226,7 @@ func _build_item_slot(id: String) -> Button:
 	var spent: bool = inv.is_used(id)
 
 	var btn := Button.new()
+	btn.name = "item_" + id
 	btn.custom_minimum_size = Vector2(46, 44)
 	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -278,10 +284,15 @@ func _build_item_slot(id: String) -> Button:
 				return
 			var src := combine_source
 			combine_source = ""
+			var recipe := inv.find_recipe(src, id)
 			if game.combine_items(src, id):
-				selected_id = ""
+				selected_id = str(recipe.result)
 				showing_back = false
-			_render()
+				_render()
+				_merge(src, id)
+			else:
+				_render()
+				PixelMotion.shake(self)
 		else:
 			ui.play_ui_sfx("tick")
 			selected_id = id
@@ -312,6 +323,15 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	stage.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(4, 4)))
 	var big_ic := PixelTheme.icon_rect(PixelIcons.get_icon(str(def.get("icon", "unknown")), inv.is_used(selected_id)), Vector2(48, 48))
 	stage.add_child(big_ic)
+	detailed_icon = big_ic
+	if selected_id == previous_id and previous_back != showing_back:
+		_flip(big_ic)
+	else:
+		big_ic.flip_h = showing_back
+		if previous_id != selected_id:
+			PixelMotion.glint(big_ic)
+	previous_id = selected_id
+	previous_back = showing_back
 	head.add_child(stage)
 
 	var meta_col := VBoxContainer.new()
@@ -409,6 +429,8 @@ func _has_recipe(id: String) -> bool:
 
 func _mk_btn(caption: String, fn: Callable, kind := "button", active := false, pad := Vector2(6, 3)) -> Button:
 	var b := Button.new()
+	if caption == "组合":
+		b.name = "combine"
 	b.text = caption
 	PixelTheme.style_button(b, kind, 12, active, pad)
 	b.pressed.connect(fn)
@@ -455,3 +477,34 @@ func handle_key(code: Key) -> bool:
 				_render()
 				return true
 	return false
+
+func _flip(icon: TextureRect) -> void:
+	# Squeeze around the center of the paper and expose the reverse in two beats.
+	icon.pivot_offset = Vector2(24, 24)
+	icon.flip_h = not showing_back
+	var t := icon.create_tween().set_trans(Tween.TRANS_SINE)
+	t.tween_property(icon, "scale:x", 0.04, 0.11)
+	t.tween_callback(icon.set.bind("flip_h", showing_back))
+	t.tween_property(icon, "scale:x", 1.0, 0.13)
+	t.tween_callback(func(): PixelMotion.glint(icon))
+
+func _merge(a: String, b: String) -> void:
+	var dest := detailed_icon
+	dest.modulate.a = 0.0
+	for id: String in [a, b]:
+		var def: Dictionary = game.state.inventory.get_def(id)
+		var piece := PixelTheme.icon_rect(PixelIcons.get_icon(def.icon), Vector2(40, 40))
+		var layer := Control.new()
+		layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		dest.get_parent().add_child(layer)
+		layer.add_child(piece)
+		piece.position.y = 4
+		piece.pivot_offset = Vector2(24, 24)
+		var dx := -42.0 if id == "photo_left" else 42.0
+		var t := piece.create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		t.tween_method(func(f: float): piece.position.x = round(4.0+dx*f), 1.0, 0.0, 0.29)
+		t.tween_callback(layer.queue_free)
+	var reveal := dest.create_tween()
+	reveal.tween_interval(0.28)
+	reveal.tween_property(dest, "modulate:a", 1.0, 0.06)
+	reveal.tween_callback(func(): PixelMotion.glint(dest))

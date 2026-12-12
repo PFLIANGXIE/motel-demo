@@ -8,9 +8,12 @@ var game
 var root := Control.new()
 var play_hud: HotbarHud
 var overlays := Control.new()
+var curtain := ColorRect.new()
+var curtain_motion: Tween
 var popup: Control = null
 var backpack_view: BackpackMenu = null
 var archive_view: ArchiveReader = null
+var lock_view: LockPanel = null
 var tram_view: TramMapUi = null
 
 var first_focus: Button = null
@@ -41,6 +44,10 @@ func setup(owner_game) -> void:
 	overlays.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	overlays.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	root.add_child(overlays)
+	root.add_child(curtain)
+	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	curtain.hide()
 
 func _sync_canvas_size() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -70,6 +77,7 @@ func _clear_popup() -> void:
 	backpack_view = null
 	archive_view = null
 	tram_view = null
+	lock_view = null
 	first_focus = null
 
 func _new_popup() -> void:
@@ -262,6 +270,8 @@ func show_mode(which: String) -> void:
 		play_hud.mark_dirty()
 		return
 	_new_popup()
+	if which in ["pause", "settings", "inventory", "document", "tram", "confirm", "lock"]:
+		PixelMotion.enter(popup)
 	match which:
 		"title":
 			_build_title()
@@ -280,6 +290,12 @@ func show_mode(which: String) -> void:
 			archive_view = ArchiveReader.new()
 			popup.add_child(archive_view)
 			archive_view.build(game, self)
+			_add_scanlines(popup, 0.20)
+		"lock":
+			play_ui_sfx("open")
+			lock_view = LockPanel.new()
+			popup.add_child(lock_view)
+			lock_view.build(game)
 			_add_scanlines(popup, 0.20)
 		"tram":
 			play_ui_sfx("open")
@@ -328,3 +344,48 @@ func _process(delta: float) -> void:
 	if game == null or game.mode != "play":
 		return
 	play_hud.update_hud(delta)
+
+func rattle() -> void:
+	PixelMotion.shake(play_hud)
+
+func depart(delay: float, destination: String) -> void:
+	if curtain_motion and curtain_motion.is_valid():
+		curtain_motion.kill()
+	curtain.move_to_front()
+	curtain.color = Color(0.027, 0.024, 0.02, 1)
+	curtain.modulate.a = 0.0
+	curtain.show()
+	var t := InteractionMotion.motion(curtain)
+	if delay > 0:
+		t.tween_interval(delay)
+	t.tween_property(curtain, "modulate:a", 1.0, 0.25)
+	if destination != "":
+		var track := ColorRect.new()
+		track.color = PixelTheme.BRASS_DK
+		track.position = (root.size/2).floor() - Vector2(112, 0)
+		track.size = Vector2(224, 2)
+		curtain.add_child(track)
+		var heading := PixelTheme.lbl("MINE-RAIL   /   1988", 12, PixelTheme.BRASS)
+		heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		heading.size.x = track.size.x
+		heading.position.y = -56
+		track.add_child(heading)
+		var station: String = game.levels.get_level_meta(destination)["station_name"]
+		var caption := PixelTheme.lbl("开往  " + station, 12, PixelTheme.AMBER_HI)
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.size.x = track.size.x
+		caption.position.y = 10
+		track.add_child(caption)
+		var car := PixelTheme.icon_rect(PixelIcons.get_icon("tram"), Vector2(32, 32))
+		var returning: bool = destination < game.levels.current_level_id
+		car.flip_h = returning
+		car.position = Vector2(192 if returning else 0, -30)
+		track.add_child(car)
+		t.tween_method(func(x: float): car.position.x = roundf(x), car.position.x, 0.0 if returning else 192.0, 0.64)
+		t.tween_callback(track.queue_free)
+	await t.finished
+
+func arrive() -> void:
+	curtain_motion = InteractionMotion.motion(curtain)
+	curtain_motion.tween_property(curtain, "modulate:a", 0.0, 0.31)
+	curtain_motion.tween_callback(curtain.hide)

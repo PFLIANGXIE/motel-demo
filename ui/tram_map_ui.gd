@@ -33,6 +33,8 @@ func _anomalies_left(st_id: String) -> int:
 				n += 1
 			if not s.is_door_unlocked("door_motel_204_amber"):
 				n += 1
+			if not s.is_door_unlocked("door_attic_cache"):
+				n += 1
 			return n
 		"02_town":
 			return 0

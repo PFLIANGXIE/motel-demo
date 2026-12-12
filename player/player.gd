@@ -27,6 +27,14 @@ var cam_kick := Vector2.ZERO # (pitch_kick, roll_kick)
 var yaw_sensitivity := 0.00225
 var walking := false
 var lamp_on := false
+var lamp_motion: Tween
+var reach_time := 0.0
+var reaching := Node3D.new()
+var reach_item := ""
+var carried: Node3D
+var carried_id := ""
+var carry_weight := 0.0
+var lower_bar := 0.0
 
 func setup(owner_game) -> void:
 	game = owner_game
@@ -169,6 +177,21 @@ func _build_sculpted_hand_and_crowbar(pal: Dictionary) -> void:
 	_vm_capsule(t_base, t_mid, 0.0145, pal["leather_dark"], crowbar)
 	_vm_capsule(t_mid, t_tip, 0.013, pal["rubber"], crowbar)
 
+	# A second glove with open fingers for short interactions on the same 3D layer.
+	hand.add_child(reaching)
+	_vm_tube(Vector3(0.18, -0.23, 0.44), wrist_pos, 0.084, 0.05, pal["fabric_cuff"], reaching)
+	_vm_tube(wrist_pos*1.65, wrist_pos, 0.058, 0.054, pal["uniform"], reaching)
+	_vm_oval(Vector3(0.01, 0, 0.008), Vector3(0.064, 0.096, 0.124), pal["leather_dark"], reaching)
+	for i in 4:
+		var knuckle := Vector3(-0.004, float(finger_y[i]), -0.032)
+		var joint := knuckle+Vector3(-0.018, 0.002, -float(finger_len[i])*0.77)
+		var tip := joint+Vector3(-0.024, 0, -0.023)
+		_vm_capsule(knuckle, joint, 0.012, pal["leather_dark"], reaching)
+		_vm_capsule(joint, tip, 0.011, pal["rubber"], reaching)
+	_vm_capsule(t_base, t_mid, 0.015, pal["leather_dark"], reaching)
+	_vm_capsule(t_mid, Vector3(-0.061, 0.043, -0.035), 0.013, pal["rubber"], reaching)
+	reaching.hide()
+
 	# === FORGED OCTAGONAL INDUSTRIAL CROWBAR (CRISP, AUTHENTIC PROPORTIONS) ===
 	var tail_end := Vector3(0.018, -0.185, 0.088)
 	var shaft_top := Vector3(-0.028, 0.345, -0.220)
@@ -275,6 +298,11 @@ func look(relative: Vector2) -> void:
 	lean = (lean + relative * 0.00052).clamp(Vector2(-0.042, -0.032), Vector2(0.042, 0.032))
 
 func place(at: Vector3, yaw := 0.0, pitch := 0.0) -> void:
+	reach_time = 0.0
+	reach_item = ""
+	lower_bar = 0.0
+	carry_weight = 0.0
+	_grip("")
 	global_position = at
 	rotation = Vector3(0.0, yaw, 0.0)
 	head.rotation.x = pitch
@@ -289,6 +317,7 @@ func place(at: Vector3, yaw := 0.0, pitch := 0.0) -> void:
 
 func equip(id: String, audible := true) -> void:
 	var changed := status != id
+	lower_bar = 0.22 if status == "crowbar" and changed and audible else 0.0
 	status = id
 	crowbar.visible = status == "crowbar"
 	attack_time = 0.0
@@ -300,10 +329,50 @@ func equip(id: String, audible := true) -> void:
 	if audible:
 		game.audio.sound("equip", -16.0)
 
+func reach_for_target(item := "") -> void:
+	if attack_time <= 0.0:
+		reach_time = 0.47
+		# The coin and fuse are separately animated into the machine.
+		reach_item = "" if item in ["laundry_token", "main_fuse"] else item
+
+func _grip(item: String) -> void:
+	if carried_id == item:
+		return
+	if is_instance_valid(carried):
+		carried.hide()
+		carried.queue_free()
+		carried = null
+	carried_id = item
+	if item == "":
+		return
+	var level := game.levels.current_level as BaseLevel
+	# Resolve after level construction. The player is preloaded before the room scripts.
+	var kit: GDScript = load("res://world_kit/props_kit.gd")
+	carried = kit.carried_item(level, reaching, item)
+	for part: MeshInstance3D in carried.find_children("*", "MeshInstance3D", true, false):
+		if part.material_override is StandardMaterial3D:
+			var key: Variant = level.palette.find_key(part.material_override)
+			if key != null:
+				part.material_override = level.palette[level.obj_mat(str(key))]
+
+func switch_lamp() -> void:
+	if lamp_motion and lamp_motion.is_valid():
+		lamp_motion.kill()
+	lamp_motion = InteractionMotion.motion(torch)
+	torch.visible = true
+	if lamp_on:
+		torch.spot_angle = 9.0
+		lamp_motion.tween_property(torch, "spot_angle", 33.0, 0.16)
+	else:
+		lamp_motion.tween_property(torch, "spot_angle", 7.0, 0.09)
+		lamp_motion.tween_callback(torch.hide)
+		lamp_motion.tween_callback(torch.set.bind("spot_angle", 33.0))
+
 func action() -> void:
 	if status != "crowbar" or attack_time > 0.0 or equip_time > 0.06:
 		return
 	attack_time = ATTACK_DURATION
+	reach_time = 0.0
 	sweep_pending = true
 	game.audio.sound("swing", -9.0, randf_range(0.92, 1.06))
 
@@ -368,7 +437,20 @@ func _process(delta: float) -> void:
 	camera.rotation.x = cam_kick.x
 	camera.rotation.z = cam_kick.y
 
-	view_layer.visible = game.mode == "play" and status != "empty"
+	reach_time = maxf(0, reach_time-delta)
+	lower_bar = maxf(0, lower_bar-delta)
+	if reach_time > 0.0:
+		_grip(reach_item if reach_item != "crowbar" else "")
+		carry_weight = 0.0
+	else:
+		if carried_id != game.held_item and carry_weight > 0.0:
+			carry_weight = move_toward(carry_weight, 0.0, delta*7.0)
+		else:
+			_grip(game.held_item)
+			carry_weight = move_toward(carry_weight, 1.0 if carried_id != "" else 0.0, delta*4.3)
+	reaching.visible = (reach_time > 0.0 and reach_item != "crowbar") or carry_weight > 0.0
+	crowbar.visible = not reaching.visible and (status == "crowbar" or lower_bar > 0.0 or (reach_time > 0.0 and reach_item == "crowbar"))
+	view_layer.visible = game.mode == "play" and (crowbar.visible or reaching.visible)
 	view.render_target_update_mode = SubViewport.UPDATE_ALWAYS if view_layer.visible else SubViewport.UPDATE_DISABLED
 	if not view_layer.visible:
 		return
@@ -390,6 +472,29 @@ func _process(delta: float) -> void:
 	# Base natural lowered-right ready grip (leaves sightline wide open, sleek diagonal stance)
 	var pos := Vector3(0.32 + bob_x + idle_x - lean.x, -0.275 + bob_y + idle_y + lean.y, -0.50)
 	var rot := Vector3(-0.06, 0.12, 0.12)
+	if reach_time > 0.0:
+		var extension := sin(PI*reach_time/0.47)
+		if reach_item == "crowbar":
+			hand.position = pos.lerp(Vector3(0.14, -0.22, -0.49), extension)
+			hand.rotation = rot.lerp(Vector3(-0.54, 0.13, 0.34), extension)
+			hand.scale = Vector3.ONE*0.84
+			return
+		hand.position = Vector3(0.25, -0.32, -0.34).lerp(Vector3(0.095, -0.097, -0.61), extension)
+		hand.rotation = Vector3(0.14, 0.1, 0.47*extension)
+		if reach_item == "amber_solvent":
+			hand.rotation.z += 0.95*extension
+		hand.scale = Vector3.ONE*0.96
+		return
+	if carry_weight > 0.0:
+		var raised := _smooth(carry_weight)
+		hand.position = Vector3(0.29 + bob_x + idle_x, -0.54 + 0.35*raised + bob_y + idle_y, -0.49)
+		hand.rotation = Vector3(-0.25*(1.0-raised), 0.06, 0.17*raised)
+		hand.scale = Vector3.ONE*0.91
+		return
+	if lower_bar > 0.0:
+		var lowered := 1.0-_smooth(lower_bar/0.22)
+		pos.y -= lowered*0.52
+		rot.x -= lowered*0.6
 
 	# Equip raise curve
 	if equip_time > 0.0:

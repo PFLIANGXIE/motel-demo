@@ -140,7 +140,7 @@ static func key_pigeonhole_rack(w: BaseLevel, pos: Vector3, rot_y := 0.0) -> voi
 			if (row * 5 + col) in [2, 6, 11]:
 				w.box(Vector3(x, y - 0.10, 0.04), Vector3(0.14, 0.025, 0.10), "paper", false, r)
 
-static func wall_clock(w: BaseLevel, pos: Vector3, rot_y := 0.0) -> void:
+static func wall_clock(w: BaseLevel, pos: Vector3, rot_y := 0.0, hand := "both") -> void:
 	var root := Node3D.new()
 	root.position = pos
 	root.rotation.y = rot_y
@@ -159,8 +159,10 @@ static func wall_clock(w: BaseLevel, pos: Vector3, rot_y := 0.0) -> void:
 	# Central brass boss & hands frozen at 10:42
 	var pin := w.cylinder(Vector3(0, 0, 0.088), 0.024, 0.022, "brass", root, 10)
 	pin.rotation.x = PI * 0.5
-	w.rod(Vector3(0, 0, 0.083), Vector3(-0.15, 0.125, 0.083), 0.024, "coal", root)
-	w.rod(Vector3(0, 0, 0.090), Vector3(-0.20, -0.155, 0.090), 0.016, "red", root)
+	if hand in ["both", "hour"]:
+		w.rod(Vector3(0, 0, 0.083), Vector3(-0.126, 0.155, 0.083), 0.024, "coal", root)
+	if hand in ["both", "minute"]:
+		w.rod(Vector3(0, 0, 0.090), Vector3(-0.244, -0.079, 0.090), 0.016, "red", root)
 
 static func dining_table_set(w: BaseLevel, pos: Vector3) -> void:
 	# Circular beveled mahogany table with turned pedestal & 4 curved splayed feet
@@ -232,7 +234,7 @@ static func folding_chair(w: BaseLevel, pos: Vector3, yaw := 0.0, mat := "blue")
 	var back := w.box(Vector3(0.0, 0.76, -0.16), Vector3(0.42, 0.24, 0.032), mat, false, root)
 	back.rotation.x = -0.22
 
-static func washer_unit(w: BaseLevel, pos: Vector3, yaw := 0.0, amber_leak := false) -> void:
+static func washer_unit(w: BaseLevel, pos: Vector3, yaw := 0.0, amber_leak := false) -> Node3D:
 	var root := Node3D.new()
 	root.position = pos
 	root.rotation.y = yaw
@@ -259,34 +261,15 @@ static func washer_unit(w: BaseLevel, pos: Vector3, yaw := 0.0, amber_leak := fa
 	drum.rotation.x = PI * 0.5
 	w.box(Vector3(0.31, 0.50, 0.455), Vector3(0.045, 0.12, 0.04), "coal", false, root)
 	if amber_leak:
-		amber_cluster(w, Vector3(0.04, 0.08, 0.56), Vector3(0.72, 0.32, 0.65), root, false)
+		w.oval(Vector3(0.04, 0.014, 0.56), Vector3(0.59, 0.025, 0.39), "black_amber", root)
 		w.tube(Vector3(0.06, 0.26, 0.46), Vector3(0.08, 0.06, 0.52), 0.035, 0.018, "black_amber", root, 6)
 		w.tube(Vector3(-0.08, 0.24, 0.45), Vector3(-0.10, 0.05, 0.50), 0.025, 0.014, "black_amber", root, 6)
 	w.collision(pos + Vector3.UP * 0.60, Vector3(0.94, 1.20, 0.90), Vector3(0.0, yaw, 0.0))
-
-# ---------------------------------------------------------------- Black Amber crystalline formations
-
-static func amber_cluster(w: BaseLevel, pos: Vector3, scale_v := Vector3.ONE, parent: Node3D = null, emit_light := false) -> Node3D:
-	var root := Node3D.new()
-	root.position = pos
-	root.scale = scale_v
-	(parent if parent else w).add_child(root)
-	# Faceted hexagonal crystal shards & organic resin veins (no simple round spheres!)
-	var shards := [
-		[Vector3(0.0, 0.0, 0.0), Vector3(0.0, 0.82, 0.04), 0.24, 0.05],
-		[Vector3(-0.22, -0.18, 0.12), Vector3(-0.46, 0.42, 0.24), 0.18, 0.04],
-		[Vector3(0.22, -0.14, -0.06), Vector3(0.48, 0.48, 0.14), 0.17, 0.035],
-		[Vector3(-0.06, 0.10, 0.18), Vector3(-0.16, 0.68, 0.42), 0.15, 0.03],
-		[Vector3(0.14, -0.35, 0.14), Vector3(0.24, -0.78, 0.20), 0.13, 0.025],
-		[Vector3(-0.18, -0.30, 0.08), Vector3(-0.28, -0.72, 0.16), 0.12, 0.02],
-	]
-	for sh in shards:
-		w.tube(sh[0], sh[1], float(sh[2]), float(sh[3]), "black_amber", root, 6)
-	# Dark resin crust collar binding the shards together
-	w.cone(Vector3(0.0, -0.18, 0.06), 0.34, 0.16, 0.36, "amber_crust", root, 7)
-	if emit_light:
-		w.light(pos + Vector3(0.0, 0.22, 0.0), Color("f08e29"), 1.35, 5.2)
-	return root
+	var rotor := mount(root, Vector3(0, 0.50, 0.442))
+	for i in 3:
+		var a := i*TAU/3.0
+		w.rod(Vector3(cos(a), sin(a), 0)*0.165, Vector3(cos(a+0.15), sin(a+0.15), 0)*0.225, 0.02, "steel", rotor)
+	return rotor
 
 # ---------------------------------------------------------------- industrial, exterior & B1 props
 
@@ -339,11 +322,14 @@ static func breaker_cabinet(w: BaseLevel, pos: Vector3, rot_y := 0.0) -> MeshIns
 		w.rod(Vector3(dx, 0.22, 0.296), Vector3(dx + 0.055, 0.275, 0.296), 0.012, "red", r)
 	# Heavy right-side knife-switch lever handle
 	w.tube(Vector3(0.45, -0.05, 0.14), Vector3(0.56, -0.05, 0.14), 0.024, 0.024, "chrome", r, 8)
-	w.tube(Vector3(0.56, -0.05, 0.14), Vector3(0.56, 0.24, 0.20), 0.020, 0.020, "chrome", r, 8)
-	w.cylinder(Vector3(0.56, 0.27, 0.21), 0.032, 0.12, "red", r, 10)
+	var lever := mount(r, Vector3(0.56, -0.05, 0.14))
+	w.tube(Vector3.ZERO, Vector3(0, 0.29, 0.06), 0.020, 0.020, "chrome", lever, 8)
+	w.cylinder(Vector3(0, 0.32, 0.07), 0.032, 0.12, "red", lever, 10)
 	# Top warning light housing & lens (returned so Mechanism can swap material!)
 	w.box(Vector3(0, 0.44, 0.27), Vector3(0.32, 0.18, 0.06), "coal", false, r)
-	return w.box(Vector3(0, 0.44, 0.295), Vector3(0.24, 0.11, 0.04), "neon_red", false, r)
+	var indicator := w.box(Vector3(0, 0.44, 0.295), Vector3(0.24, 0.11, 0.04), "neon_red", false, r)
+	indicator.set_meta("lever", lever)
+	return indicator
 
 static func darkroom_enlarger(w: BaseLevel, pos: Vector3, yaw := 0.0) -> void:
 	var r := Node3D.new()
@@ -451,7 +437,12 @@ static func industrial_skyline(w: BaseLevel, center_z: float, x_start: float, co
 				var wx := x - bw * 0.30 + col * (bw * 0.30)
 				var wy := h - 1.6 - row * 2.1
 				var lit := (i + row * 2 + col) % 5 == 0
-				w.box(Vector3(wx, wy, center_z + (2.34 if center_z < 0.0 else -2.34)), Vector3(0.82, 1.04, 0.08), "neon_amber" if lit else "glass")
+				var front := 1.0 if center_z < 0.0 else -1.0
+				var pane := Vector3(wx, wy, center_z+front*2.34)
+				w.box(pane, Vector3(0.82, 1.04, 0.08), "window" if lit else "glass")
+				if lit:
+					w.box(pane+Vector3.BACK*front*0.05, Vector3(0.12, 1.04, 0.05), "coal")
+					w.box(pane+Vector3.BACK*front*0.05, Vector3(0.82, 0.14, 0.05), "coal")
 		if i % 2 == 0:
 			# Tapered brick smokestack with steel tension bands & red beacon
 			var sx := x + bw * 0.28
@@ -485,22 +476,6 @@ static func power_pole_line(w: BaseLevel, points: Array) -> void:
 				var mid := (a + b) * 0.5 - Vector3.UP * 0.68
 				w.rod(a, mid, 0.024, "coal")
 				w.rod(mid, b, 0.024, "coal")
-
-static func ritual_seal_decal(w: BaseLevel, pos: Vector3, size := 2.0, vertical := false, rot_y := 0.0) -> MeshInstance3D:
-	var quad := QuadMesh.new()
-	quad.size = Vector2(size, size)
-	var m := MeshInstance3D.new()
-	m.mesh = quad
-	m.material_override = w.palette["ritual_circle"]
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	w.add_child(m)
-	m.position = pos
-	if vertical:
-		m.rotation.y = rot_y
-	else:
-		m.rotation.x = -PI * 0.5
-		m.rotation.y = rot_y
-	return m
 
 # ---------------------------------------------------------------- detailed pickup item models
 
@@ -537,7 +512,18 @@ static func torn_photo_prop(w: BaseLevel, parent: Node3D, side := -1.0) -> void:
 	# Half of a white-bordered festival photo with a ragged torn edge
 	w.box(Vector3(0.0, 0.004, 0.0), Vector3(0.11, 0.004, 0.13), "paper", false, parent)
 	w.box(Vector3(-side * 0.004, 0.0068, 0.004), Vector3(0.090, 0.002, 0.100), "coal", false, parent)
-	w.box(Vector3(-side * 0.012, 0.0080, -0.012), Vector3(0.050, 0.002, 0.030), "neon_amber", false, parent)
+	# Sepia two-storey facade and the silhouettes along the bottom of the print.
+	w.box(Vector3(0, 0.008, -0.013), Vector3(0.086, 0.001, 0.043), "amber_plaster", false, parent)
+	for j in 4:
+		var x := -0.0315 + j*0.021
+		w.box(Vector3(x, 0.009, -0.016), Vector3(0.013, 0.001, 0.018), "window" if j == 1 else "glass", false, parent)
+	w.box(Vector3(0, 0.010, -0.002), Vector3(0.088, 0.001, 0.004), "timber", false, parent)
+	for j in 3:
+		var x := -0.03+j*0.03
+		var z := 0.022+0.005*cos(j*2.0+side)
+		w.oval(Vector3(x, 0.010, z+0.019), Vector3(0.028, 0.004, 0.025), "uniform", parent)
+		w.cylinder(Vector3(x, 0.012, z), 0.008, 0.002, "paper", parent, 8)
+		w.box(Vector3(x, 0.014, z-0.006), Vector3(0.017, 0.001, 0.005), "coal", false, parent)
 	for k in 4:
 		var tooth := w.box(Vector3(side * 0.058, 0.004, -0.048 + k * 0.032), Vector3(0.016, 0.004, 0.018), "paper", false, parent)
 		tooth.rotation.y = 0.7 * (1.0 if k % 2 == 0 else -1.0)
@@ -572,12 +558,440 @@ static func cassette_recorder_prop(w: BaseLevel, parent: Node3D) -> void:
 	# Vintage portable tape deck with dual reels, speaker grille & transport keys
 	w.box(Vector3(0, 0.042, 0), Vector3(0.32, 0.084, 0.22), "coal", false, parent)
 	w.box(Vector3(-0.04, 0.086, -0.02), Vector3(0.18, 0.010, 0.11), "steel", false, parent)
-	for rx in [-0.085, 0.005]:
-		w.cylinder(Vector3(rx, 0.092, -0.02), 0.028, 0.012, "neon_amber", parent, 10)
-		w.cylinder(Vector3(rx, 0.096, -0.02), 0.010, 0.014, "coal", parent, 8)
+	for rx: float in [-0.085, 0.005]:
+		var spindle := mount(parent, Vector3(rx, 0.092, -0.02))
+		w.cylinder(Vector3.ZERO, 0.028, 0.012, "neon_amber", spindle, 10)
+		w.cylinder(Vector3.UP*0.004, 0.010, 0.014, "coal", spindle, 8)
+		w.box(Vector3(0.016, 0.007, 0), Vector3(0.018, 0.004, 0.01), "coal", false, spindle)
+		if spindle.is_inside_tree():
+			spindle.create_tween().set_loops().tween_property(spindle, "rotation:y", TAU, 1.35).from(0.0)
 	# 4 transport buttons along front edge
 	for i in 4:
 		w.box(Vector3(-0.10 + i * 0.045, 0.088, 0.072), Vector3(0.032, 0.016, 0.036), "red" if i == 0 else "chrome", false, parent)
 	# Side speaker louver lines
 	for j in 4:
 		w.box(Vector3(0.105, 0.086, -0.05 + j * 0.032), Vector3(0.068, 0.008, 0.012), "trim", false, parent)
+
+# ---------------------------------------------------------------- Pale Pine fixtures
+static func mount(parent: Node3D, p: Vector3, yaw := 0.0) -> Node3D:
+	var r := Node3D.new()
+	parent.add_child(r)
+	r.position = p
+	r.rotation.y = yaw
+	return r
+
+static func lettering(parent: Node3D, p: Vector3, text: String, scale_px := 0.012, tint := Color("ffda8c")) -> Label3D:
+	var l := Label3D.new()
+	l.font = PixelTheme.font()
+	l.font_size = 12
+	l.pixel_size = scale_px
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	l.outline_size = 1
+	l.text = text
+	l.modulate = tint
+	parent.add_child(l)
+	l.position = p
+	return l
+
+static func plate(w: BaseLevel, pos: Vector3, yaw: float, text: String, width := 1.18) -> void:
+	var r := mount(w, pos, yaw)
+	w.box(Vector3.ZERO, Vector3(width, 0.34, 0.046), "brass", false, r)
+	w.box(Vector3(0, 0, 0.025), Vector3(width-0.045, 0.29, 0.016), "coal", false, r)
+	for side: float in [-1.0, 1.0]:
+		w.oval(Vector3(side*(width*0.5-0.055), 0, 0.04), Vector3.ONE*0.027, "gilded", r)
+	lettering(r, Vector3(0, 0, 0.04), text, minf(0.016, (width-0.16)/PixelTheme.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x))
+
+static func note(w: BaseLevel, r: Node3D, folder := false) -> void:
+	w.box(Vector3(0, 0.009, 0), Vector3(0.31, 0.018, 0.385), "oxide" if folder else "cream", false, r)
+	w.box(Vector3(0, 0.021, 0), Vector3(0.28, 0.007, 0.35), "paper", false, r)
+	for i in 6:
+		w.box(Vector3(-0.02, 0.026, -0.10+0.028*i), Vector3(0.17 if i%3 else 0.11, 0.002, 0.008), "trim", false, r)
+	w.cylinder(Vector3(0.06, 0.027, 0.10), 0.039, 0.004, "red", r, 10)
+	w.torus(Vector3(0.06, 0.03, 0.10), 0.024, 0.028, "cream", r)
+
+static func token(w: BaseLevel, r: Node3D) -> void:
+	w.torus(Vector3(0, 0.012, 0), 0.017, 0.072, "gilded", r).scale.y = 0.36
+	w.torus(Vector3(0, 0.014, 0), 0.059, 0.067, "brass", r)
+	for x: float in [-0.016, 0.0, 0.016]:
+		w.box(Vector3(x, 0.022, 0.039), Vector3(0.006, 0.004, 0.024), "coal", false, r)
+
+static func fuse(w: BaseLevel, r: Node3D) -> void:
+	w.tube(Vector3(-0.15, 0.05, 0), Vector3(0.15, 0.05, 0), 0.046, 0.046, "porcelain", r, 16)
+	w.tube(Vector3(-0.031, 0.05, 0), Vector3(0.031, 0.05, 0), 0.048, 0.048, "red", r)
+	for s: float in [-1.0, 1.0]:
+		w.tube(Vector3(s*0.12, 0.05, 0), Vector3(s*0.17, 0.05, 0), 0.051, 0.051, "gilded", r)
+		w.box(Vector3(s*0.19, 0.05, 0), Vector3(0.04, 0.04, 0.009), "copper", false, r)
+
+## Writing table, top surface at 0.82 m.
+static func desk(w: BaseLevel, p: Vector3, yaw := 0.0, material := "timber") -> void:
+	var r := mount(w, p, yaw)
+	w.box(Vector3(0, 0.78, 0), Vector3(1.94, 0.08, 0.84), material, false, r)
+	w.box(Vector3(0, 0.72, 0), Vector3(1.88, 0.04, 0.80), "brass", false, r)
+	for x: float in [-0.81, 0.81]:
+		for z: float in [-0.30, 0.30]:
+			w.tube(Vector3(x, 0, z), Vector3(x, 0.74, z), 0.045, 0.067, material, r)
+			w.oval(Vector3(x, 0.09, z), Vector3(0.12, 0.14, 0.12), "brass", r)
+		w.box(Vector3(x*0.56, 0.63, 0), Vector3(0.85, 0.16, 0.73), material, false, r)
+		w.oval(Vector3(x*0.56, 0.625, 0.38), Vector3(0.12, 0.05, 0.05), "gilded", r)
+	w.collision(p+Vector3.UP*0.41, Vector3(1.94, 0.82, 0.84), Vector3(0, yaw, 0))
+
+static func cot(w: BaseLevel, p: Vector3, yaw: float, blanket: String) -> void:
+	var r := mount(w, p, yaw)
+	for x: float in [-0.64, 0.64]:
+		for z: float in [-1.02, 1.02]:
+			w.cylinder(Vector3(x, 0.38, z), 0.038, 0.76, "brass", r)
+			w.oval(Vector3(x, 0.77, z), Vector3.ONE*0.10, "gilded", r)
+		w.rod(Vector3(x, 0.26, -1.02), Vector3(x, 0.26, 1.02), 0.08, "mahogany", r)
+	for i in 8:
+		var dx := (i-3.5)*0.155
+		w.tube(Vector3(dx, 0.35, -1.02), Vector3(dx, 0.92, -1.02), 0.014, 0.014, "brass", r)
+	w.rod(Vector3(-0.66, 0.92, -1.02), Vector3(0.66, 0.92, -1.02), 0.055, "brass", r)
+	w.box(Vector3(0, 0.36, 0), Vector3(1.26, 0.22, 1.98), "bone", false, r)
+	w.oval(Vector3(0, 0.51, -0.67), Vector3(0.98, 0.2, 0.60), "porcelain", r)
+	w.box(Vector3(0, 0.48, 0.36), Vector3(1.32, 0.08, 1.33), blanket, false, r)
+	w.capsule(Vector3(-0.60, 0.53, -0.32), Vector3(0.60, 0.53, -0.32), 0.064, blanket, r)
+	for s: float in [-1.0, 1.0]:
+		w.box(Vector3(s*0.645, 0.35, 0.36), Vector3(0.05, 0.32, 1.33), blanket, false, r)
+	w.collision(p+Vector3.UP*0.29, Vector3(1.36, 0.58, 2.1), Vector3(0, yaw, 0))
+
+static func suitcase(w: BaseLevel, p: Vector3, yaw: float, mat := "leather_dark") -> void:
+	var r := mount(w, p, yaw)
+	w.box(Vector3(0, 0.16, 0), Vector3(0.87, 0.31, 0.57), mat, false, r)
+	w.box(Vector3(0, 0.21, 0), Vector3(0.89, 0.026, 0.59), "brass", false, r)
+	for x: float in [-0.29, 0.29]:
+		w.box(Vector3(x, 0.16, 0), Vector3(0.07, 0.32, 0.592), "motel_wood", false, r)
+		w.box(Vector3(x, 0.20, 0.30), Vector3(0.10, 0.10, 0.022), "gilded", false, r)
+	w.rod(Vector3(-0.11, 0.20, 0.32), Vector3(0.11, 0.20, 0.32), 0.033, "brass", r)
+	w.box(Vector3(0.09, 0.32, 0.11), Vector3(0.13, 0.01, 0.22), "paper", false, r).rotation.y = 0.35
+	w.collision(p+Vector3.UP*0.16, Vector3(0.88, 0.32, 0.59), Vector3(0, yaw, 0))
+
+static func dial_face(w: BaseLevel, r: Node3D, p: Vector3, scale_factor := 1.0) -> void:
+	var hub := mount(r, p)
+	hub.name = "Dial"
+	hub.scale = Vector3.ONE*scale_factor
+	w.cylinder(Vector3.ZERO, 0.18, 0.05, "brass", hub, 24).rotation.x = PI/2
+	w.torus(Vector3(0, 0, 0.032), 0.146, 0.17, "gilded", hub, Vector3(PI/2, 0, 0))
+	for i in 20:
+		var t := TAU*i/20.0
+		w.box(Vector3(sin(t)*0.123, cos(t)*0.123, 0.03), Vector3(0.009, 0.037 if i%5 == 0 else 0.018, 0.01), "coal", false, hub).rotation.z = -t
+	w.cylinder(Vector3(0, 0, 0.065), 0.08, 0.092, "coal", hub).rotation.x = PI/2
+	w.box(Vector3(0, 0.052, 0.115), Vector3(0.014, 0.05, 0.01), "neon_amber", false, hub)
+
+## Safe with an actual recess and a pivoting face. Shelf at y + 0.88.
+static func safe(w: BaseLevel, p: Vector3) -> Node3D:
+	var r := mount(w, p)
+	w.box(Vector3(0, 0.84, -0.36), Vector3(1.24, 1.68, 0.18), "coal", false, r)
+	for y: float in [0.10, 1.58]:
+		w.box(Vector3(0, y, 0), Vector3(1.34, 0.20, 0.96), "steel", false, r)
+	for x: float in [-0.57, 0.57]:
+		w.box(Vector3(x, 0.84, 0), Vector3(0.16, 1.32, 0.90), "steel", false, r)
+	w.box(Vector3(0, 0.85, 0.06), Vector3(1.04, 0.06, 0.70), "gilded", false, r)
+	w.collision(p+Vector3(0, 0.84, -0.11), Vector3(1.28, 1.68, 0.67))
+	var leaf := mount(w, p+Vector3(-0.50, 0.84, 0.46))
+	w.box(Vector3(0.5, 0, 0), Vector3(1.0, 1.28, 0.12), "coal", false, leaf)
+	w.box(Vector3(0.5, 0, 0.07), Vector3(0.92, 1.20, 0.024), "brass", false, leaf)
+	w.box(Vector3(0.5, 0, 0.09), Vector3(0.89, 1.17, 0.022), "enamel_green", false, leaf)
+	for y: float in [-0.4, 0.4]:
+		w.cylinder(Vector3(0, y, 0.02), 0.06, 0.22, "brass", leaf)
+	w.rod(Vector3(0.84, -0.22, 0.14), Vector3(0.84, 0.17, 0.14), 0.065, "chrome", leaf)
+	dial_face(w, leaf, Vector3(0.46, 0.08, 0.12))
+	lettering(leaf, Vector3(0.48, -0.36, 0.105), "GATE   01", 0.009)
+	return leaf
+
+## Planked transit crate. Removing the nailed cover exposes the storage tray.
+static func crate(w: BaseLevel, p: Vector3, chained := false) -> Node3D:
+	var r := mount(w, p)
+	for i in 4:
+		for s: float in [-1.0, 1.0]:
+			w.box(Vector3(0, 0.09+0.16*i, 0.39*s), Vector3(1.22, 0.149, 0.044), "timber", false, r)
+			w.box(Vector3(0.58*s, 0.09+0.16*i, 0), Vector3(0.05, 0.149, 0.78), "slats", false, r)
+	for x: float in [-0.53, 0.53]:
+		for z: float in [-0.41, 0.41]:
+			w.box(Vector3(x, 0.33, z), Vector3(0.085, 0.66, 0.058), "rust_iron", false, r)
+			for y: float in [0.09, 0.52]:
+				w.oval(Vector3(x, y, z*1.08), Vector3.ONE*0.034, "chrome", r)
+	w.box(Vector3(0, 0.49, 0), Vector3(1.15, 0.04, 0.76), "dark_carpet", false, r)
+	w.collision(p+Vector3.UP*0.26, Vector3(1.22, 0.52, 0.82))
+	var hinge := mount(r, Vector3(0, 0.675, -0.42))
+	hinge.set_meta("motion", "lid")
+	var lid := mount(hinge, Vector3.BACK*0.42)
+	for i in 5:
+		w.box(Vector3(0, 0, (i-2)*0.17), Vector3(1.26, 0.052, 0.16), "timber", false, lid)
+	for s: float in [-1.0, 1.0]:
+		w.rod(Vector3(-0.54, 0.052, s*0.32), Vector3(0.54, 0.052, -s*0.32), 0.075, "steel" if chained else "motel_wood", lid)
+	w.box(Vector3(0, 0.102, 0), Vector3(0.24, 0.04, 0.16), "gilded" if chained else "red", false, lid)
+	if chained:
+		w.torus(Vector3(0, 0.145, 0), 0.06, 0.081, "chrome", lid, Vector3(PI/2, 0, 0))
+	return hinge
+
+static func memorial(w: BaseLevel, p: Vector3) -> void:
+	w.box(p, Vector3(1.48, 1.62, 0.14), "mahogany")
+	w.box(p+Vector3.BACK*0.05, Vector3(1.34, 1.48, 0.08), "gilded")
+	w.box(p+Vector3.BACK*0.09, Vector3(1.22, 1.36, 0.06), "coal")
+	lettering(w, p+Vector3(0, 0.44, 0.13), "PALE PINE", 0.016)
+	lettering(w, p+Vector3(0, 0.02, 0.13), "1988", 0.034)
+	lettering(w, p+Vector3(0, -0.38, 0.13), "秋 季 庆 典", 0.013)
+	w.light(p+Vector3(0, 0.12, 0.68), Color("ff9e4a"), 1.27, 4.8)
+
+static func tallies(w: BaseLevel, p: Vector3) -> void:
+	for i in 8:
+		var row := p+Vector3((i%4-1.5)*0.65, 0.62*floori(i/4.0)-0.22, 0)
+		for j in 4:
+			w.rod(row+Vector3(0.107*j, 0, 0), row+Vector3(0.108*j+0.04, 0.31+0.04*sin(i*j), 0), 0.026, "red")
+		w.rod(row+Vector3(-0.04, 0.08, 0.012), row+Vector3(0.41, 0.28, 0.012), 0.027, "red")
+
+static func shelf(w: BaseLevel, p: Vector3, yaw: float, kind: String) -> void:
+	var r := mount(w, p, yaw)
+	for x: float in [-1.01, 1.01]:
+		for z: float in [-0.27, 0.27]:
+			w.box(Vector3(x, 1.03, z), Vector3(0.055, 2.06, 0.055), "steel", false, r)
+	for i in 4:
+		var h := 0.20+0.51*i
+		w.box(Vector3(0, h, 0), Vector3(2.08, 0.054, 0.59), "timber" if kind == "market" else "steel", false, r)
+		w.rod(Vector3(-1, h+0.09, 0.294), Vector3(1, h+0.09, 0.294), 0.022, "chrome", r)
+		for j in 6:
+			if (i+j*3)%7 == 0:
+				continue
+			var c := Vector3(0.30*(j-2.5), h+0.028, 0.036*cos(i+j))
+			var tint: String = ["oxide", "blue", "enamel_green", "red"][(i+j)%4]
+			if kind == "samples":
+				w.cylinder(c+Vector3.UP*0.176, 0.126, 0.352, "glass", r)
+				w.cylinder(c+Vector3.UP*0.11, 0.128, 0.205, "black_amber", r)
+				w.cylinder(c+Vector3.UP*0.36, 0.137, 0.04, "brass", r)
+			else:
+				w.cylinder(c+Vector3.UP*0.12, 0.106, 0.24, tint, r)
+				w.cone(c+Vector3.UP*0.26, 0.106, 0.044, 0.04, tint, r)
+				w.cylinder(c+Vector3.UP*0.31, 0.045, 0.064, "chrome", r)
+			w.box(c+Vector3(0, 0.145, 0.13 if kind == "samples" else 0.111), Vector3(0.146, 0.072, 0.015), "paper", false, r)
+	w.collision(p+Vector3.UP, Vector3(2.09, 2, 0.61), Vector3(0, yaw, 0))
+
+static func vessel(w: BaseLevel, p: Vector3, radius: float, height: float, mat := "oxide") -> void:
+	var r := mount(w, p)
+	w.cylinder(Vector3(0, height*0.48, 0), radius, height*0.90, mat, r, 18)
+	w.oval(Vector3(0, height*0.91, 0), Vector3(radius*2, height*0.18, radius*2), mat, r, 18)
+	for y: float in [0.06, 0.24, 0.76, 0.91]:
+		w.torus(Vector3(0, height*y, 0), radius-0.036, radius+0.06, "coal", r)
+	for dx: float in [-0.45, 0.45]:
+		w.cylinder(Vector3(dx*radius, 0.08, 0), 0.12, 0.16, "rust_iron", r)
+	w.cylinder(Vector3(0, height, 0), radius*0.21, 0.16, "brass", r)
+	for j in 6:
+		w.oval(Vector3(radius*sin(j), height*0.76, radius*cos(j)), Vector3.ONE*0.094, "brass", r)
+	w.collision(p+Vector3.UP*height/2, Vector3(1.93*radius, height, 1.93*radius))
+
+static func valve(w: BaseLevel, p: Vector3, yaw: float, stamp: String) -> Node3D:
+	var r := mount(w, p, yaw)
+	w.cylinder(Vector3(0, 0.4, 0.105), 0.095, 2.92, "copper", r)
+	for h: float in [-0.48, 0.47, 1.68]:
+		w.cylinder(Vector3(0, h, 0.105), 0.137, 0.10, "brass", r)
+	w.tube(Vector3(0, 0, 0.1), Vector3(0, 0, 0.4), 0.094, 0.055, "chrome", r)
+	w.cylinder(Vector3(0, 0.65, 0.22), 0.20, 0.095, "coal", r).rotation.x = PI/2
+	w.cylinder(Vector3(0, 0.65, 0.275), 0.171, 0.024, "porcelain", r).rotation.x = PI/2
+	var wheel := mount(r, Vector3(0, 0, 0.42))
+	w.torus(Vector3.ZERO, 0.28, 0.333, "red", wheel, Vector3(PI/2, 0, 0))
+	for i in 6:
+		var a := i*PI/3
+		w.rod(Vector3.ZERO, Vector3(0.3*cos(a), 0.3*sin(a), 0), 0.032, "red", wheel)
+	w.cylinder(Vector3(0, 0, 0.015), 0.085, 0.06, "brass", wheel, 8).rotation.x = PI/2
+	w.oval(Vector3(0, 0.305, 0.03), Vector3.ONE*0.075, "porcelain", wheel)
+	lettering(r, Vector3(0, -0.48, 0.25), stamp, 0.016)
+	var needle := mount(r, Vector3(0, 0.65, 0.296))
+	w.rod(Vector3.ZERO, Vector3(0.12, 0.08, 0), 0.023, "red", needle)
+	wheel.set_meta("needle", needle)
+	return wheel
+
+static func steam_jet(w: BaseLevel, p: Vector3) -> CPUParticles3D:
+	for x: float in [-0.21, 0.21]:
+		w.cylinder(p+Vector3(x, 0.05, 0), 0.145, 0.10, "rust_iron")
+		w.torus(p+Vector3(x, 0.11, 0), 0.078, 0.128, "chrome")
+	var steam := CPUParticles3D.new()
+	steam.name = "Steam"
+	steam.amount = 82
+	steam.lifetime = 0.94
+	steam.preprocess = 0.94
+	steam.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	steam.emission_box_extents = Vector3(0.16, 0.012, 0.74)
+	steam.direction = Vector3.UP
+	steam.spread = 12.0
+	steam.initial_velocity_min = 1.9
+	steam.initial_velocity_max = 2.6
+	steam.gravity = Vector3.UP*0.4
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.88, 0.94)
+	var vapour := ShaderMaterial.new()
+	vapour.shader = preload("res://shaders/steam.gdshader")
+	quad.material = vapour
+	steam.mesh = quad
+	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	w.add_child(steam)
+	steam.position = p + Vector3.UP*0.12
+	return steam
+
+static func broken_skylight(w: BaseLevel, frame: Node3D) -> void:
+	for x: float in [-0.48, 0.0, 0.48]:
+		w.rod(Vector3(x, 0, -0.7), Vector3(x, 0, 0.7), 0.045, "steel", frame)
+	for edge: float in [-1, 1]:
+		w.box(Vector3(edge*0.72, 0, 0), Vector3(0.45, 0.021, 1.25), "glass", false, frame)
+		var margin := -0.63
+		for i in 3:
+			var span := 0.18+0.33*absf(sin(3.2*edge+1.73*i))
+			var length := 0.13+0.22*absf(cos(edge+1.31*i))
+			var shard := w.prism(Vector3(edge*(0.47-length*0.5), 0, margin+span*0.5), Vector3(span, length, 0.012), "glass", 0, frame)
+			(shard.mesh as PrismMesh).left_to_right = 0.22+0.58*absf(sin(i*1.95+edge))
+			shard.basis = Basis(Vector3.UP, PI/2)*Basis(Vector3.RIGHT, -edge*PI/2)
+			margin += span
+
+static func louvre(w: BaseLevel, p: Vector3) -> Node3D:
+	var r := mount(w, p, PI)
+	w.box(Vector3.ZERO, Vector3(1.14, 0.68, 0.045), "coal", false, r)
+	for i in 6:
+		w.box(Vector3(0, -0.25+0.1*i, 0.04), Vector3(0.94, 0.044, 0.13), "steel", false, r).rotation.x = 0.48
+	for x: float in [-0.52, 0.52]:
+		for y: float in [-0.28, 0.28]:
+			w.oval(Vector3(x, y, 0.03), Vector3.ONE*0.035, "chrome", r)
+	return r
+
+static func amber_seal(w: BaseLevel, p: Vector3) -> Node3D:
+	var r := mount(w, p, -PI/2)
+	r.set_meta("motion", "melt")
+	# Heavy tar in the frame, with a signed notice spanning the door seam.
+	for x: float in [-0.71, 0.71]:
+		w.capsule(Vector3(x, -1.07, 0), Vector3(x, 1.12, 0), 0.116, "black_amber", r)
+		for i in 8:
+			var offset := 0.045*i
+			var edge := x-signf(x)*offset
+			var depth := 0.78*exp(-offset*6.0)+0.17*absf(sin(19*i+x))
+			w.capsule(Vector3(edge, 1.12, 0.015), Vector3(edge, 1.12-depth, 0.015), 0.059, "black_amber", r)
+			w.oval(Vector3(edge, -1.097, 0), Vector3(0.18, 0.18+depth*0.27, 0.20), "black_amber", r)
+	w.capsule(Vector3(0, -1.10, 0), Vector3(0, 1.1, 0), 0.058, "black_amber", r)
+	w.capsule(Vector3(-0.71, 1.11, 0), Vector3(0.71, 1.11, 0), 0.11, "black_amber", r)
+	for i in 9:
+		var x := -0.55+i*0.14
+		w.capsule(Vector3(x, 1.12, -0.072), Vector3(x, 0.97-0.22*absf(sin(i*5.2)), -0.072), 0.046, "black_amber", r)
+	w.box(Vector3(0, 0.17, 0.13), Vector3(1.65, 0.33, 0.045), "timber", false, r)
+	w.box(Vector3(0, 0.17, 0.159), Vector3(1.19, 0.25, 0.013), "paper", false, r)
+	lettering(r, Vector3(0, 0.17, 0.17), "封存   /   07", 0.012, Color("4b1a11"))
+	for x: float in [-0.74, 0.74]:
+		w.oval(Vector3(x, 0.17, 0.16), Vector3.ONE*0.046, "chrome", r)
+	return r
+
+static func chain_gate(w: BaseLevel, p: Vector3) -> Node3D:
+	var hinge := mount(w, p-Vector3.BACK*0.69, -PI/2)
+	hinge.set_meta("motion", "grate")
+	var r := mount(hinge, Vector3.RIGHT*0.69)
+	for i in 9:
+		var x := (i-4)*0.16
+		w.tube(Vector3(x, 0, 0), Vector3(x, 2.31, 0), 0.026, 0.026, "steel", r)
+	for h: float in [0.08, 1.1, 2.25]:
+		w.box(Vector3(0, h, 0), Vector3(1.47, 0.088, 0.10), "rust_iron", false, r)
+	r = mount(hinge, Vector3.RIGHT*0.69)
+	r.name = "Links"
+	for i in 15:
+		var link := w.torus(Vector3(0.088*(i-7), 1.02+0.003*pow(i-7, 2), 0.11), 0.035, 0.055, "chrome", r)
+		link.rotation.x = PI/2 if i%2 else 0.31
+		link.scale.x = 1.35
+	w.box(Vector3(0, 0.97, 0.15), Vector3(0.18, 0.18, 0.07), "gilded", false, r)
+	w.torus(Vector3(0, 1.075, 0.15), 0.056, 0.072, "brass", r, Vector3(PI/2, 0, 0))
+	w.oval(Vector3(0, 0.98, 0.193), Vector3(0.03, 0.05, 0.018), "coal", r)
+	return hinge
+
+static func crossing(w: BaseLevel, p: Vector3) -> MeshInstance3D:
+	var r := mount(w, p)
+	for x: float in [-1.76, 1.76]:
+		w.box(Vector3(x, 0.18, 0), Vector3(0.51, 0.36, 0.58), "cement", false, r)
+		w.tube(Vector3(x, 0.18, 0), Vector3(x, 3.72, 0), 0.14, 0.115, "rust_iron", r)
+		w.box(Vector3(x, 1.03, 0), Vector3(0.38, 0.46, 0.38), "red", false, r)
+	for h: float in [3.2, 3.68]:
+		w.rod(Vector3(-1.77, h, 0), Vector3(1.77, h, 0), 0.12, "rust_iron", r)
+	for i in 8:
+		w.rod(Vector3(-1.76+i*0.44, 3.22, 0), Vector3(-1.32+i*0.44, 3.66, 0), 0.05, "steel", r)
+	plate(w, p+Vector3(0, 3.46, 0.14), 0, "47   /   GATE-01", 2.35)
+	var arm := mount(r, Vector3(-1.65, 1.05, 0.24))
+	r = mount(arm, Vector3(1.65, -1.05, 0))
+	w.box(Vector3(0, 1.05, 0), Vector3(3.35, 0.20, 0.11), "bone", false, r)
+	for i in 7:
+		w.box(Vector3(0.46*(i-3), 1.05, 0.064), Vector3(0.19, 0.207, 0.018), "red", false, r).rotation.z = -0.32
+	w.box(Vector3(0, 1.26, 0.06), Vector3(0.54, 0.56, 0.22), "coal", false, r)
+	w.cylinder(Vector3(0, 1.18, 0.18), 0.089, 0.04, "brass", r).rotation.x = PI/2
+	w.box(Vector3(0, 1.18, 0.21), Vector3(0.022, 0.09, 0.018), "coal", false, r)
+	w.collision(p+Vector3.UP, Vector3(3.55, 2.0, 0.22))
+	var signal_lamp := w.box(Vector3(0, 1.42, 0.18), Vector3(0.38, 0.082, 0.04), "neon_red", false, r)
+	signal_lamp.set_meta("arm", arm)
+	return signal_lamp
+
+static func sliding_bolt(w: BaseLevel, leaf: StaticBody3D, normal: Vector3) -> Node3D:
+	var side := signf(leaf.global_basis.z.dot(normal))
+	var bar := mount(leaf, Vector3(1.28, 1.34, side*0.081))
+	w.rod(Vector3(-0.22, 0, 0), Vector3(0.22, 0, 0), 0.041, "chrome", bar)
+	w.rod(Vector3(-0.16, 0, 0), Vector3(-0.16, 0.12, 0.055*side), 0.034, "brass", bar)
+	for x: float in [1.19, 1.35]:
+		w.box(Vector3(x, 1.34, side*0.065), Vector3(0.065, 0.15, 0.086), "rust_iron", false, leaf)
+	return bar
+
+static func terminal(w: BaseLevel, p: Vector3, powered: bool) -> void:
+	var r := mount(w, p, PI)
+	w.box(Vector3(0, 0.73, 0), Vector3(0.46, 1.46, 0.26), "rust_iron", false, r)
+	w.box(Vector3(0, 1.36, 0), Vector3(0.88, 0.98, 0.38), "steel", false, r)
+	w.box(Vector3(0, 1.42, 0.21), Vector3(0.79, 0.69, 0.07), "coal", false, r)
+	w.box(Vector3(0, 1.63, 0.26), Vector3(0.48, 0.072, 0.02), "neon_amber" if powered else "red", false, r)
+	for i in 4:
+		w.cylinder(Vector3(0.15*i-0.225, 1.23, 0.26), 0.042, 0.045, "brass", r).rotation.x = PI/2
+	lettering(r, Vector3(0, 1.42, 0.255), "ST-01", 0.014)
+	w.collision(p+Vector3.UP*0.93, Vector3(0.91, 1.86, 0.43))
+
+static func pump_canopy(w: BaseLevel, p: Vector3) -> void:
+	for z: float in [-2.41, 2.41]:
+		var at := p+Vector3(0, 0, z)
+		w.tube(at, at+Vector3.UP*3.27, 0.082, 0.075, "rust_iron")
+		w.cylinder(at+Vector3.UP*0.23, 0.165, 0.46, "steel")
+		w.collision(at+Vector3.UP*1.6, Vector3(0.25, 3.2, 0.25))
+		for s: float in [-1, 1]:
+			w.rod(at+Vector3.UP*2.47, at+Vector3(s*1.35, 3.25+s*0.18, 0), 0.071, "rust_iron")
+		gas_pump(w, p+Vector3(0, 0, z*0.59), -PI/2)
+	w.shed_roof(p.x-1.68, p.x+1.68, p.z-2.86, p.z+2.86, 3.02, 3.48, "e", "corrugated", 0.15, "red", true)
+	w.strip(p+Vector3.UP*3.03, Color("cff1ee"), 7.1, false)
+
+
+## The first-person view and world pickups use the same component models.
+## Transform around the glove's pinch point, with the viewing camera facing -Z.
+static func carried_item(w: BaseLevel, glove: Node3D, id: String) -> Node3D:
+	var item := mount(glove, Vector3(-0.055, 0.036, -0.055))
+	match id:
+		"bolt_cutters":
+			bolt_cutters_prop(w, item)
+			item.rotation = Vector3(0.65, 0.85, 0.88)
+			item.scale = Vector3.ONE*0.78
+			item.position += item.basis.x*0.23
+		"amber_solvent":
+			solvent_canister_prop(w, item)
+			item.scale = Vector3.ONE*0.57
+			item.rotation.z = 0.21
+			item.position += Vector3(-0.038, -0.064, 0)
+		"room_101_key", "motel_gate_key":
+			brass_key_prop(w, item, "red" if id == "motel_gate_key" else "enamel_green")
+			item.rotation = Vector3(1.24, 0.45, 1.13)
+			item.position += item.basis.x*0.081
+		"laundry_token":
+			token(w, item)
+			item.rotation.x = 1.30
+			item.scale = Vector3.ONE*0.68
+		"main_fuse":
+			fuse(w, item)
+			item.rotation.z = 0.98
+			item.scale = Vector3.ONE*0.55
+		"photo_left", "photo_right", "festival_photo":
+			item.rotation = Vector3(1.2, -0.28, -0.13)
+			item.position += Vector3(-0.034, 0.039, -0.016)
+			if id == "festival_photo":
+				for side: float in [-1.0, 1.0]:
+					torn_photo_prop(w, mount(item, Vector3(side*0.057, 0, 0)), -side)
+			else:
+				torn_photo_prop(w, item, 1.0 if id == "photo_left" else -1.0)
+		"oath_tape":
+			cassette_recorder_prop(w, item)
+			item.rotation = Vector3(1.04, -0.22, 0.16)
+			item.position += Vector3(-0.024, 0.035, 0)
+			item.scale = Vector3.ONE*0.66
+		"dry_battery":
+			dry_battery_prop(w, item)
+			item.rotation.z = 1.12
+	return item

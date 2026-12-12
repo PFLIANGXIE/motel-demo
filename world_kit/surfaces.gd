@@ -51,7 +51,6 @@ const FINISHES := {
 	"warm":            ["worn_cracked_plaster", "f2e6c9", 2.00, 0.36],
 	"lamp":            ["painted_plaster_wall", "d48d46", 2.00, 0.38],
 	"neon_red":        ["painted_plaster_wall", "a81a14", 2.00, 0.32],
-	"crimson_portal":  ["worn_cracked_plaster", "cf1712", 1.40, 0.25],
 	"neon_amber":      ["painted_plaster_wall", "b86416", 2.00, 0.34],
 	"ice":             ["worn_cracked_plaster", "bfd8d4", 2.00, 0.36],
 	"window":          ["rusty_metal_shutter",  "b8925e", 0.90, 0.44],
@@ -63,7 +62,6 @@ const LAMPS := {
 	"warm":           ["fff0cf", 1.10],
 	"lamp":           ["eb9a49", 0.90],
 	"neon_red":       ["f02418", 1.05],
-	"crimson_portal": ["ff1c14", 1.55],
 	"neon_amber":     ["f2891d", 0.95],
 	"ice":            ["cde6e2", 0.95],
 	"window":         ["cc9e62", 0.55],
@@ -99,14 +97,10 @@ static func create() -> Dictionary:
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		if LAMPS.has(key):
 			var lamp_cfg: Array = LAMPS[key]
-			if key == "crimson_portal":
-				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				mat.albedo_color = Color("e01610")
-			else:
-				mat.emission_enabled = true
-				mat.emission = Color(lamp_cfg[0])
-				mat.emission_texture = mat.albedo_texture
-				mat.emission_energy_multiplier = float(lamp_cfg[1])
+			mat.emission_enabled = true
+			mat.emission = Color(lamp_cfg[0])
+			mat.emission_texture = mat.albedo_texture
+			mat.emission_energy_multiplier = float(lamp_cfg[1])
 		result[key] = mat
 
 	var wet := ShaderMaterial.new()
@@ -122,9 +116,6 @@ static func create() -> Dictionary:
 	amber.set_shader_parameter("relief_scan", result["amber_crust"].normal_texture)
 	result["black_amber"] = amber
 
-	var ritual := ShaderMaterial.new()
-	ritual.shader = preload("res://shaders/ritual_circle.gdshader")
-	result["ritual_circle"] = ritual
 
 	return result
 

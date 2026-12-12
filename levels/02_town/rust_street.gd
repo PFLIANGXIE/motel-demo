@@ -27,7 +27,10 @@ func construct() -> void:
 	_build_b1_underground_red_tunnel()
 
 	# Rain strictly outside in the south fog alley
-	add_rain(Vector3(2.4, 8.2, 6.5), Vector3(6.4, 0.1, 3.8), 180)
+	var rain := add_rain(Vector3(2.48, 8.2, 6.5), Vector3(6.32, 0.1, 3.8), 180)
+	rain.direction = Vector3.DOWN
+	rain.spread = 0.0
+	rain.gravity = Vector3.DOWN * rain.gravity.length()
 	add_mist_plane(Vector3(0.0, 1.5, 11.4), Vector2(18.0, 4.0), 0.38, 2.2)
 
 func _build_south_fog_alley_and_darkroom() -> void:
@@ -92,6 +95,7 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	# Blood-red darkroom safelights
 	box(Vector3(-7.4, 2.98, 6.0), Vector3(0.55, 0.16, 0.24), "neon_red")
 	light(Vector3(-7.4, 2.55, 6.0), Color("ff241a"), 2.8, 8.2)
+	PropsKit.desk_lamp(self,Vector3(-7.82,0.915,8.27),Color("f0563a"),1.28)
 	light(Vector3(-3.6, 1.75, 7.0), Color("e0241a"), 1.35, 5.0)
 
 	# Developing sink, chemical trays, vintage enlarger & drying film line
@@ -115,7 +119,7 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	memo.prompt_text = "查看《照相馆修片与裁切指令》"
 	memo.position = Vector3(-9.3, 1.07, 4.8)
 	add_child(memo)
-	box(Vector3.ZERO, Vector3(0.30, 0.015, 0.40), "paper", false, memo)
+	PropsKit.note(self, memo)
 	memo.bind_to(self)
 
 	# Supplies: a single dry battery at the end of the chrome sink counter
@@ -196,7 +200,6 @@ func _build_b1_underground_red_tunnel() -> void:
 		torus(Vector3(0.0, 3.44, z_b), 0.14, 0.16, "steel")
 	red_beacon = light(Vector3(0.0, 3.05, -3.5), Color("ff1e14"), 3.2, 11.8)
 	light(Vector3(0.0, 3.05, -10.8), Color("ff1e14"), 2.6, 10.8)
-	PropsKit.ritual_seal_decal(self, Vector3(0.0, 0.02, -6.2), 2.8, false)
 
 	# === WEST B1: DETAILED MINE-RAIL TRAM CAR & PLATFORM ===
 	box(Vector3(-4.9, 0.20, -5.8), Vector3(2.4, 0.40, 7.8), "cement", true)
@@ -223,9 +226,9 @@ func _build_b1_underground_red_tunnel() -> void:
 	for iz in [-9.6, -8.8]:
 		cone(Vector3(9.3, 2.48, iz), 0.14, 0.08, 0.36, "porcelain", null, 10)
 		tube(Vector3(9.3, 2.66, iz), Vector3(9.3, 3.55, iz), 0.03, 0.03, "copper", null, 6)
-	PropsKit.amber_cluster(self, Vector3(9.4, 1.1, -2.1), Vector3(1.1, 1.5, 1.0), null, true)
 
 	var ind := PropsKit.breaker_cabinet(self, Vector3(10.38, 1.40, -5.2), -PI * 0.5)
+	light(Vector3(9.28,2.36,-5.32),Color("8ca7ad"),1.4,4.8)
 	var breaker := Mechanism.new()
 	breaker.uid = "mech_town_tram_breaker"
 	breaker.flag_key = "tram_powered"
@@ -265,9 +268,13 @@ func _build_b1_underground_red_tunnel() -> void:
 	notice.doc_meta = "第2章 · B1 地下变电所"
 	notice.doc_body = "【致全体留守镇民与维护班组】\n\n外界矿价崩盘与大裁员已不可逆转，但黑珀镇不会死去。\n凡自愿签署《秋祭永驻协议》者，均由三号洗煤厂统一注浆封存。\n若发现任何试图拆解封层、散发悲观言论之次品，维护员有权立即以铁器镇压并送回深井。"
 	notice.prompt_text = "阅读《黑珀镇矿务局紧急通告》"
+	notice.fixed_fixture = true
 	notice.position = Vector3(10.35, 1.55, 0.2)
 	add_child(notice)
-	box(Vector3.ZERO, Vector3(0.03, 0.56, 0.42), "paper", false, notice)
+	var page := PropsKit.mount(notice,Vector3.ZERO)
+	page.rotation.z = PI/2
+	page.scale = Vector3(1.75,1,1.05)
+	PropsKit.note(self, page)
 	notice.bind_to(self)
 
 func get_audio_profile() -> Dictionary:

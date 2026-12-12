@@ -31,6 +31,7 @@ func reset_new_game(start_level := "01_motel") -> void:
 	current_level_id = start_level
 	current_spawn_id = "default"
 	flags.clear()
+	flags["motel_expanded"] = true
 	picked_items.clear()
 	unlocked_doors.clear()
 	documents.clear()
@@ -174,6 +175,24 @@ func apply_save_dict(data: Dictionary) -> void:
 			read_documents[d] = true
 	torch_charge = clampf(float(data.get("torch_charge", 100.0)), 0.0, 100.0)
 	inventory.deserialize(data.get("inventory", []))
+	# Retain the original portal and item ids for existing stage A journeys.
+	if not flags.get("motel_expanded", false):
+		flags["motel_expanded"] = true
+		if inventory.has_item("room_101_key") or is_door_unlocked("door_motel_101"):
+			flags["motel_rack"] = true
+			mark_picked("pickup_room_101_key")
+		if inventory.has_item("motel_gate_key") or is_door_unlocked("portal_motel_highway_gate"):
+			flags["manager_safe"] = true
+			mark_picked("pickup_motel_gate_key")
+		if is_door_unlocked("portal_motel_highway_gate") or current_level_id == "02_town":
+			flags["highway_power"] = true
+			flags["store_open"] = true
+			mark_picked("pickup_main_fuse")
+		if inventory.has_item("festival_photo"):
+			mark_picked("pickup_photo_left")
+			mark_picked("pickup_photo_right")
+			if document_records.has("festival_photo_back"):
+				document_records["festival_photo_back"]["body"] = inventory.get_def("festival_photo")["back"]
 	if not inventory.has_item("flashlight"):
 		inventory.add_item("flashlight")
 	state_changed.emit()

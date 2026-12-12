@@ -302,11 +302,14 @@ func _build_bottom_stack() -> void:
 
 func show_toast(value: String, duration := 3.2) -> void:
 	toast_lbl.text = value
-	toast_lbl.custom_minimum_size.x = minf(440.0, maxf(120.0, float(value.length()) * 11.5))
+	var width := toast_lbl.get_theme_font("font").get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	toast_lbl.custom_minimum_size.x = clampf(ceilf(width) + 6.0, 120.0, 440.0)
 	toast_time = duration
 	hotbar_activity = maxf(hotbar_activity, 3.0)
 
 func flash_hotbar(slot: int) -> void:
+	if slot >= 0 and slot < slot_panels.size():
+		PixelMotion.glint(slot_panels[slot])
 	flash_slot = slot
 	flash_time = 0.35
 	hotbar_activity = 4.5
@@ -316,14 +319,27 @@ func flash_hotbar(slot: int) -> void:
 		if id != "":
 			var def: Dictionary = game.state.inventory.get_def(id)
 			var extra := "  [左键挥击]" if str(def.get("hand_id", "")) == "crowbar" else ""
+			var equipped: bool = game.player.status == "crowbar" if id == "crowbar" else game.held_item == id
 			active_item_lbl.text = "▸ %s%s" % [str(def.get("name", id)), extra]
-			caption_time = 2.6
+			caption_time = 2.6 if equipped else 0.0
 
 func notify_item(id: String) -> void:
+	var info: Dictionary = game.state.inventory.get_def(id)
+	var icon := PixelTheme.icon_rect(PixelIcons.get_icon(info.icon), Vector2(24, 24))
+	add_child(icon)
+	icon.size = Vector2(24, 24)
+	var start := (size/2.0).floor()+Vector2(-12, 20)
+	var end := Vector2(start.x, size.y-36)
+	icon.position = start
+	var t := icon.create_tween().set_trans(Tween.TRANS_QUAD)
+	t.tween_method(func(f: float): icon.position = start.lerp(end, f).round(), 0.0, 1.0, 0.47)
+	t.parallel().tween_property(icon, "modulate:a", 0.0, 0.24).set_delay(0.23)
+	t.tween_callback(icon.queue_free)
 	_dirty_hotbar = true
 	hotbar_activity = 4.5
 	var slot: int = game.state.inventory.hotbar.find(id)
 	if slot >= 0:
+		PixelMotion.glint(slot_panels[slot])
 		flash_slot = slot
 		flash_time = 0.45
 
@@ -336,6 +352,8 @@ func _glyph_for(node: Node) -> String:
 	if node is PickupItem:
 		return "hand"
 	if node is LevelPortal:
+		return "door"
+	if node is LockedDoor and node.latch_released:
 		return "door"
 	if node is LockedDoor or node is Mechanism:
 		return "lock"
@@ -403,7 +421,7 @@ func update_hud(delta: float) -> void:
 	var target: Node = game.focused_node
 	var has_target := is_instance_valid(target)
 	prompt_box.visible = has_target
-	reticle_glyph.visible = has_target
+	reticle_glyph.visible = has_target and not (target is DocumentProp and target.fixed_fixture)
 	reticle_dot.visible = not has_target
 	if has_target:
 		reticle_glyph.texture = PixelIcons.get_icon(_glyph_for(target))

@@ -30,7 +30,7 @@ func interact(game) -> void:
 	if set_flag_on_pickup != "":
 		game.state.set_flag(set_flag_on_pickup, true)
 	enabled = false
-	visible = false
+	InteractionMotion.lift(self, game.player.camera)
 	if auto_equip and str(def.get("hand_id", "")) != "":
 		game.equip_hand(str(def.get("hand_id", "")))
 	else:

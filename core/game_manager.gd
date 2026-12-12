@@ -17,6 +17,7 @@ var film_rect := ColorRect.new()
 
 var mode := "boot"
 var focused_node: Node = null
+var active_lock: MechanicalLock
 var active_doc_id := ""
 var has_save := false
 var closing := false
@@ -70,7 +71,11 @@ func _ready() -> void:
 	set_mode("title")
 
 	if verify_dir != "" or frames_dir != "":
-		var suite = load("res://qa/verify_suite.gd").new()
+		var suite_script: Script = load("res://qa/verify_suite.gd")
+		if not suite_script or not suite_script.can_instantiate():
+			get_tree().quit(2)
+			return
+		var suite = suite_script.new()
 		add_child(suite)
 		suite.call_deferred("start", self, verify_dir, frames_dir)
 
@@ -135,8 +140,11 @@ func apply_settings() -> void:
 	film_layer.visible = true
 
 func set_mode(next: String) -> void:
+	if next != "lock":
+		active_lock = null
 	mode = next
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if next == "play" else Input.MOUSE_MODE_VISIBLE
+	if frames_dir == "":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if next == "play" else Input.MOUSE_MODE_VISIBLE
 	if next in ["title", "confirm"]:
 		title_camera.make_current()
 	else:
@@ -169,6 +177,9 @@ func resume_game() -> void:
 		"yaw": float(data.get("yaw", 0.0)),
 		"pitch": float(data.get("pitch", 0.0)),
 	}
+	# Former courtyard/upper-wing coordinates may now be inside walls or in mid-air.
+	if state.current_level_id == "01_motel" and not data.get("flags", {}).get("motel_expanded", false):
+		override_t.clear()
 	levels.load_level(state.current_level_id, state.current_spawn_id, override_t)
 	var hand_id := str(data.get("hand", "empty"))
 	if hand_id == "crowbar" and not state.inventory.has_item("crowbar"):
@@ -179,12 +190,19 @@ func resume_game() -> void:
 	player.torch.visible = player.lamp_on
 	set_mode("play")
 
-func travel_to_level(level_id: String, spawn_id := "default", toast_msg := "") -> void:
-	if not levels.has_level(level_id):
+func travel_to_level(level_id: String, spawn_id := "default", toast_msg := "", delay := 0.0) -> void:
+	if mode == "travel" or not levels.has_level(level_id):
 		return
+	var tram := mode == "tram"
+	persist()
+	set_mode("travel")
 	audio.sound("switch", -12)
+	await hud.depart(delay, level_id if tram else "")
+	if closing:
+		return
 	levels.load_level(level_id, spawn_id)
 	set_mode("play")
+	hud.arrive()
 	persist()
 	if toast_msg != "":
 		hud.toast(toast_msg, 3.6)
@@ -216,7 +234,7 @@ func hotbar_select(slot: int) -> void:
 			equip_hand("empty")
 		else:
 			equip_hand(hand)
-	elif str(def.get("use", "")) != "":
+	elif str(def.get("use", "")) != "" or id == "flashlight":
 		use_item(id)
 	else:
 		if held_item == id:
@@ -248,6 +266,8 @@ func use_item(id: String) -> void:
 				return
 			inv.remove_item(id, 1)
 			state.torch_charge = 100.0
+			player.reach_for_target("dry_battery")
+			PixelMotion.glint(hud.play_hud.torch_panel, Color(1.2, 2.2, 1.15))
 			audio.sound("switch", -12, 1.2)
 			hud.toast("换上干电池 —— 手电电量恢复至 100%%（剩余 %d 节）" % inv.count_of(id), 3.0)
 			persist()
@@ -289,7 +309,7 @@ func toggle_torch() -> void:
 		hud.toast("手电没电了 —— 打开携行箱〔补给〕使用干电池。", 3.0)
 		return
 	player.lamp_on = not player.lamp_on
-	player.torch.visible = player.lamp_on
+	player.switch_lamp()
 	audio.sound("switch", -14)
 
 func _update_torch(delta: float) -> void:
@@ -337,7 +357,7 @@ func persist() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and mode != "boot":
-		if mode in ["play", "pause", "inventory", "document", "tram", "settings"]:
+		if mode in ["play", "pause", "inventory", "document", "tram", "settings", "lock", "travel"]:
 			persist()
 		quit_game()
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and mode == "play" and verify_dir == "" and frames_dir == "":
@@ -406,6 +426,8 @@ func _input(event: InputEvent) -> void:
 				set_mode("inventory")
 			elif not hud.handle_document_key(code):
 				return
+		"lock":
+			hud.lock_view.handle_key(code)
 		"tram":
 			if code in [KEY_ESCAPE]:
 				set_mode("play")
@@ -444,12 +466,16 @@ func _cycle_hand(step: int) -> void:
 	equip_hand(hands[idx])
 
 func use_focused() -> void:
-	if levels.current_level == null:
+	if mode != "play" or levels.current_level == null:
 		return
 	var target: Node = levels.current_level.pick_interactable(player.camera.global_position, -player.camera.global_basis.z)
 	if target == null:
 		return
 	if target.has_method("interact"):
+		var item := ""
+		if "required_item" in target and state.inventory.has_item(target.required_item) and not state.is_door_unlocked(target.uid):
+			item = target.required_item
+		player.reach_for_target(item)
 		target.interact(self)
 
 func strike() -> void:

@@ -119,6 +119,7 @@ func _render() -> void:
 	paper_pad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	paper_pad.add_theme_constant_override("margin_right", 8)
 	paper_scroll.add_child(paper_pad)
+	PixelMotion.enter(paper_scroll, Vector2(5, 0))
 
 	var paper_col := VBoxContainer.new()
 	paper_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -162,6 +163,7 @@ func _render() -> void:
 		stamp.add_theme_stylebox_override("panel", PixelTheme.frame("blood", Vector2(4, 1)))
 		stamp.add_child(PixelTheme.lbl("黑珀归档 // 1988", 12, PixelTheme.BLOOD, false))
 		p_head.add_child(stamp)
+		PixelMotion.glint(stamp, Color(1.9, 1.15, 1.1))
 
 		var t_lbl := PixelTheme.lbl(str(active_rec.get("title", "")), 12, Color("1a120b"), false)
 		t_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

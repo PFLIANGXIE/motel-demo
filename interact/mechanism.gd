@@ -6,6 +6,7 @@ signal activated(game)
 var flag_key := ""
 var one_shot := true
 var required_item := ""
+var required_flag := ""
 var locked_hint := "缺少必要的工具或部件。"
 var active_prompt := "操作机关"
 var done_prompt := "已启用"
@@ -20,8 +21,9 @@ func sync_state(game) -> void:
 	if active and one_shot:
 		enabled = false
 
-func _update_indicator(active: bool) -> void:
+func _update_indicator(active: bool, animate := false) -> void:
 	if is_instance_valid(indicator_mesh):
+		InteractionMotion.switch_lever(indicator_mesh, active, animate)
 		if active and active_material:
 			indicator_mesh.material_override = active_material
 		elif not active and inactive_material:
@@ -36,7 +38,8 @@ func get_prompt(game) -> String:
 func interact(game) -> void:
 	if not enabled:
 		return
-	if required_item != "" and not game.state.inventory.has_item(required_item):
+	if (required_item != "" and not game.state.inventory.has_item(required_item)) or (required_flag != "" and not game.state.get_flag(required_flag)):
+		InteractionMotion.blocked(self, game)
 		game.audio.sound("switch", -15, 0.72)
 		game.hud.toast(locked_hint, 3.2)
 		return
@@ -45,7 +48,7 @@ func interact(game) -> void:
 		next_val = not bool(game.state.get_flag(flag_key, false))
 	if flag_key != "":
 		game.state.set_flag(flag_key, next_val)
-	_update_indicator(next_val)
+	_update_indicator(next_val, true)
 	if one_shot:
 		enabled = false
 	game.audio.sound("switch", -12)
