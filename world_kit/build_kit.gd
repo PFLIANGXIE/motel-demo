@@ -12,18 +12,13 @@ var spawns: Dictionary = {}
 var interactables: Array[Node] = []
 var _level_omnis: Array[OmniLight3D] = []
 var _level_spots: Array[SpotLight3D] = []
-var _omni_mesh_links: Array = [] # Array[PackedInt32Array]: mesh indices overlapping each omni light
-var _omni_base_energy: PackedFloat32Array = PackedFloat32Array()
-var _omni_fade: PackedFloat32Array = PackedFloat32Array()
-var _omni_target: PackedByteArray = PackedByteArray()
-var _omni_last_written: PackedFloat32Array = PackedFloat32Array()
-var _tracked_mesh_count := 0
-var _last_light_pos := Vector3(9999.0, 9999.0, 9999.0)
+var _omni_zones: PackedStringArray = PackedStringArray()
+var _spot_zones: PackedStringArray = PackedStringArray()
+var _active_light_zone := ""
 var static_batch_stats: Dictionary = {}
 
 const MAX_ACTIVE_OMNIS := 22
-const MAX_OMNIS_PER_MESH := 7
-const MAX_ACTIVE_SPOTS := 7
+const MAX_ACTIVE_SPOTS := 8
 
 func build(owner_game) -> void:
 	game = owner_game
@@ -33,6 +28,15 @@ func build(owner_game) -> void:
 	_collect_level_lights()
 	var def_spawn := get_spawn("default")
 	update_active_lights(Vector3(def_spawn.get("pos", Vector3.ZERO)) + Vector3.UP * 1.5, 0.0, true)
+
+## Override in multi-room levels so lights belong strictly to their closed-door zone.
+## Empty string means all level lights stay permanently active (e.g., compact Chapter 2).
+func light_zone_at(_pos: Vector3) -> String:
+	return ""
+
+## Which zones' lights should remain visible while the player is inside `zone` (e.g., through windows/vents).
+func visible_light_zones(zone: String) -> Array[String]:
+	return [zone] if zone != "" else []
 
 func prepare() -> void:
 	architecture.name = "Structure"
@@ -313,12 +317,12 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 			var nz := maxi(2, int(round(d / 1.25)))
 			for i in range(1, nx):
 				var x := ix1 + w * float(i) / nx
-				box(Vector3(x, ytop - 0.11, cz), Vector3(0.15, 0.22, d), bmat)
-				box(Vector3(x, ytop - 0.215, cz), Vector3(0.21, 0.03, d), bmat)
+				_seg_box(Vector3(x, ytop - 0.11, cz), Vector3(0.15, 0.22, d), true, bmat)
+				_seg_box(Vector3(x, ytop - 0.215, cz), Vector3(0.21, 0.03, d), true, bmat)
 			for j in range(1, nz):
 				var z := iz1 + d * float(j) / nz
-				box(Vector3(cx, ytop - 0.11, z), Vector3(w, 0.22, 0.15), bmat)
-				box(Vector3(cx, ytop - 0.215, z), Vector3(w, 0.03, 0.21), bmat)
+				_seg_box(Vector3(cx, ytop - 0.11, z), Vector3(w, 0.22, 0.15), false, bmat)
+				_seg_box(Vector3(cx, ytop - 0.215, z), Vector3(w, 0.03, 0.21), false, bmat)
 			for i in range(nx):
 				for j in range(nz):
 					var px := ix1 + w * (float(i) + 0.5) / nx
@@ -337,11 +341,11 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 				var l := -length * 0.5 + length * float(i) / count
 				l = clampf(l, -length * 0.5 + 0.1, length * 0.5 - 0.1)
 				if along_x:
-					box(Vector3(cx, ytop - 0.13, cz + l), Vector3(span, 0.26, 0.16), bmat)
+					_seg_box(Vector3(cx, ytop - 0.13, cz + l), Vector3(span, 0.26, 0.16), false, bmat)
 					for sx in [-1.0, 1.0]:
 						box(Vector3(cx + sx * (span * 0.5 - 0.1), ytop - 0.34, cz + l), Vector3(0.2, 0.18, 0.2), bmat)
 				else:
-					box(Vector3(cx + l, ytop - 0.13, cz), Vector3(0.16, 0.26, span), bmat)
+					_seg_box(Vector3(cx + l, ytop - 0.13, cz), Vector3(0.16, 0.26, span), true, bmat)
 					for sz in [-1.0, 1.0]:
 						box(Vector3(cx + l, ytop - 0.34, cz + sz * (span * 0.5 - 0.1)), Vector3(0.2, 0.18, 0.2), bmat)
 		"tray":
@@ -817,8 +821,12 @@ func balustrade(a: Vector3, b: Vector3, metal := false) -> void:
 			oval(p + Vector3.UP * 1.13, Vector3(0.12, 0.135, 0.12), "brass")
 		else:
 			tube(p, p + Vector3.UP, 0.019, 0.014, "steel" if metal else "brass", null, 6)
+	var rsegs := maxi(1, ceili(a.distance_to(b) / 4.4))
 	for h: float in [0.12, 0.96, 1.02]:
-		rod(a + Vector3.UP * h, b + Vector3.UP * h, 0.065, mat)
+		for ri in rsegs:
+			var ra := a.lerp(b, float(ri) / float(rsegs)) + Vector3.UP * h
+			var rb := a.lerp(b, float(ri + 1) / float(rsegs)) + Vector3.UP * h
+			rod(ra, rb, 0.065, mat)
 	collision((a + b) * 0.5 + Vector3.UP * 0.55, Vector3(0.11, 1.1, a.distance_to(b)), Basis.looking_at(b - a).get_euler())
 
 func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
@@ -834,8 +842,10 @@ func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
 		tube(p, p + Vector3.UP * height, 0.045, 0.045, "rust_iron")
 		oval(p + Vector3.UP * (height + 0.03), Vector3(0.1, 0.06, 0.1), "rust_iron")
 		box(p + Vector3.UP * 0.05, Vector3(0.22, 0.1, 0.22), "cement")
+	var fsegs := maxi(1, ceili(length / 4.4))
 	for h in [0.14, height * 0.5, height - 0.12]:
-		rod(a + Vector3.UP * h, b + Vector3.UP * h, 0.042, "steel")
+		for fi in fsegs:
+			rod(a.lerp(b, float(fi) / float(fsegs)) + Vector3.UP * h, a.lerp(b, float(fi + 1) / float(fsegs)) + Vector3.UP * h, 0.042, "steel")
 	var slats := maxi(6, int(round(length / 0.22)))
 	for i in range(slats):
 		var p := a.lerp(b, (i + 0.5) / float(slats))
@@ -843,7 +853,8 @@ func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
 		rod(p + Vector3.UP * 0.14, q + Vector3.UP * (height - 0.12), 0.01, "coal")
 		rod(q + Vector3.UP * 0.14, p + Vector3.UP * (height - 0.12), 0.01, "coal")
 	# barbed wire coil on top
-	rod(a + Vector3.UP * (height + 0.07), b + Vector3.UP * (height + 0.07), 0.018, "steel")
+	for fi in fsegs:
+		rod(a.lerp(b, float(fi) / float(fsegs)) + Vector3.UP * (height + 0.07), a.lerp(b, float(fi + 1) / float(fsegs)) + Vector3.UP * (height + 0.07), 0.018, "steel")
 	var coils := maxi(4, int(length / 0.35))
 	for i in range(coils):
 		var p := a.lerp(b, (i + 0.5) / float(coils)) + Vector3.UP * (height + 0.14)
@@ -913,6 +924,7 @@ func optimize_static_geometry() -> void:
 	var meshes: Array[MeshInstance3D] = []
 	_collect_static_meshes(self, meshes)
 	var buckets: Dictionary = {}
+	var bucket_aabbs: Dictionary = {}
 	var mats: Dictionary = {}
 	var shadows: Dictionary = {}
 	for m in meshes:
@@ -921,12 +933,22 @@ func optimize_static_geometry() -> void:
 		var center := aabb.get_center()
 		var mat := m.material_override as StandardMaterial3D
 		var mat_id := mat.get_instance_id()
-		# Keep huge standalone roofs/skyline slabs (>10m) unmerged so they never create a mega-AABB overlapping dozens of rooms.
-		if aabb.size.length() > 10.5:
+		# Keep oversized meshes (>4.5m span) unmerged so no chunk AABB balloons across multiple rooms/zones.
+		if aabb.size.x > 4.5 or aabb.size.z > 4.5 or aabb.size.length() > 6.8:
 			continue
-		var key := "S:%d:%d:%d:%d:%d" % [floori(center.x / 5.2), floori((center.y + 0.2) / 3.8), floori(center.z / 5.2), mat_id, int(m.cast_shadow)]
+		var base_key := "S:%d:%d:%d:%d:%d" % [floori(center.x / 4.2), floori((center.y + 0.2) / 3.8), floori(center.z / 4.2), mat_id, int(m.cast_shadow)]
+		var key := base_key
+		var sub := 0
+		while buckets.has(key):
+			var merged_bb: AABB = (bucket_aabbs[key] as AABB).merge(aabb)
+			if merged_bb.size.x <= 4.4 and merged_bb.size.z <= 4.4:
+				bucket_aabbs[key] = merged_bb
+				break
+			sub += 1
+			key = "%s:%d" % [base_key, sub]
 		if not buckets.has(key):
 			buckets[key] = []
+			bucket_aabbs[key] = aabb
 			mats[key] = mat
 			shadows[key] = m.cast_shadow
 		(buckets[key] as Array).append([m, xf])
@@ -976,36 +998,14 @@ func optimize_static_geometry() -> void:
 func _collect_level_lights() -> void:
 	_level_omnis.clear()
 	_level_spots.clear()
-	_omni_mesh_links.clear()
+	_omni_zones.clear()
+	_spot_zones.clear()
+	_active_light_zone = ""
 	_scan_lights(self)
-	# Precompute mesh-light overlap links once so runtime budgeting guarantees <= 7 steady
-	# OmniLights on EVERY mesh while keeping up to 22 distant corridor/courtyard lights lit!
-	var all_meshes := find_children("*", "MeshInstance3D", true, false)
-	var mesh_aabbs: Array[AABB] = []
-	for node in all_meshes:
-		var m := node as MeshInstance3D
-		if m != null and m.mesh != null:
-			mesh_aabbs.append(_rel_xform(m) * m.get_aabb())
-	_tracked_mesh_count = mesh_aabbs.size()
-
-	var n := _level_omnis.size()
-	_omni_base_energy.resize(n)
-	_omni_fade.resize(n)
-	_omni_target.resize(n)
-	_omni_last_written.resize(n)
-	for i in n:
-		var l: OmniLight3D = _level_omnis[i]
-		var lp := _rel_xform(l).origin
-		var r := l.omni_range
-		var links := PackedInt32Array()
-		for mi in _tracked_mesh_count:
-			if mesh_aabbs[mi].grow(r).has_point(lp):
-				links.append(mi)
-		_omni_mesh_links.append(links)
-		_omni_base_energy[i] = l.light_energy
-		_omni_fade[i] = 1.0
-		_omni_target[i] = 1
-		_omni_last_written[i] = l.light_energy
+	for l in _level_omnis:
+		_omni_zones.append(light_zone_at(_rel_xform(l).origin))
+	for s in _level_spots:
+		_spot_zones.append(light_zone_at(_rel_xform(s).origin))
 
 func _scan_lights(node: Node) -> void:
 	for child in node.get_children():
@@ -1016,108 +1016,35 @@ func _scan_lights(node: Node) -> void:
 		if child.get_child_count() > 0:
 			_scan_lights(child)
 
-## Position-only proximity + exact per-mesh overlap budget for Godot GL Compatibility:
-## - Keeps up to 22 OmniLights active so distant corridors, courtyard landmarks & rooms stay brightly lit!
-## - Guarantees <= 7 steady OmniLights (<= 8 during brief smooth fades) overlap any single mesh so desk lamps NEVER pop!
-## - Smoothly fades distant light energy instead of abrupt on/off snapping.
-func update_active_lights(cam_pos: Vector3, delta := 0.0, force := false) -> void:
-	var recompute := force or cam_pos.distance_squared_to(_last_light_pos) >= 0.06
-	if recompute:
-		_last_light_pos = cam_pos
-		var n := _level_omnis.size()
-		if n > 0:
-			var scored: Array = []
-			for i in n:
-				var l: OmniLight3D = _level_omnis[i]
-				if not is_instance_valid(l):
-					continue
-				var lp := l.global_position
-				var d := cam_pos.distance_to(lp)
-				var dy := absf(lp.y - cam_pos.y)
-				var r := l.omni_range
-				var same_floor := dy <= 2.65
-				var stick := -0.65 if _omni_target[i] == 1 else 0.0
-				var in_room := -32.0 if (same_floor and d <= r + 1.6) else (-14.0 if d <= r * 0.8 else 0.0)
-				var floor_pen := 0.0 if same_floor else (dy * 4.2)
-				# Large courtyard / corridor landmarks get distance priority so far vistas stay richly lit.
-				var landmark_bonus := -r * 1.35
-				var score := d + landmark_bonus + in_room + floor_pen + stick
-				scored.append([score, d, r, i])
-			scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-
-			var mesh_counts := PackedByteArray()
-			mesh_counts.resize(_tracked_mesh_count)
-			mesh_counts.fill(0)
-			for i in n:
-				_omni_target[i] = 0
-
-			var chosen := 0
-			for entry in scored:
-				if chosen >= MAX_ACTIVE_OMNIS:
-					break
-				var d: float = entry[1]
-				var r: float = entry[2]
-				var idx: int = entry[3]
-				if d > r + 26.0 and not (_omni_target[idx] == 1 and d <= r + 28.0):
-					continue
-				var links: PackedInt32Array = _omni_mesh_links[idx]
-				var fits := true
-				for mi in links:
-					if mesh_counts[mi] >= MAX_OMNIS_PER_MESH:
-						fits = false
-						break
-				if not fits:
-					continue
-				_omni_target[idx] = 1
-				chosen += 1
-				for mi in links:
-					mesh_counts[mi] += 1
-
-		if not _level_spots.is_empty():
-			var sscored: Array = []
-			for s in _level_spots:
-				if not is_instance_valid(s):
-					continue
-				var sp := s.global_position
-				var d := cam_pos.distance_to(sp)
-				var dy := absf(sp.y - cam_pos.y)
-				var r := s.spot_range
-				var stick := -0.65 if s.visible else 0.0
-				var floor_pen := 0.0 if dy <= 3.8 else (dy * 3.0)
-				sscored.append([d - r * 1.1 + floor_pen + stick, d, r, s])
-			sscored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
-			for i in sscored.size():
-				var item: Array = sscored[i]
-				var d: float = item[1]
-				var r: float = item[2]
-				var s: SpotLight3D = item[3]
-				var keep := i < MAX_ACTIVE_SPOTS and (d <= r + 24.0 or (s.visible and d <= r + 26.0))
-				if s.visible != keep:
-					s.visible = keep
-
-	# Step smooth energy crossfade on OmniLights (while honoring animated energies like neon / laundry!)
-	var n_omni := _level_omnis.size()
-	for i in n_omni:
+## Static Room-Zone light isolation:
+## Lights NEVER flip while walking or turning the camera inside any connected space!
+## Light sets only swap cleanly behind closed-door blackout transitions.
+func update_active_lights(cam_pos: Vector3, _delta := 0.0, force := false) -> void:
+	var zone := light_zone_at(cam_pos)
+	if not force and zone == _active_light_zone:
+		return
+	_active_light_zone = zone
+	if zone == "":
+		for l in _level_omnis:
+			if is_instance_valid(l) and not l.visible:
+				l.visible = true
+		for s in _level_spots:
+			if is_instance_valid(s) and not s.visible:
+				s.visible = true
+		return
+	var allowed := visible_light_zones(zone)
+	for i in _level_omnis.size():
 		var l: OmniLight3D = _level_omnis[i]
-		if not is_instance_valid(l):
-			continue
-		if absf(l.light_energy - _omni_last_written[i]) > 0.002:
-			_omni_base_energy[i] = l.light_energy
-		var tgt := 1.0 if _omni_target[i] == 1 else 0.0
-		var cur := _omni_fade[i]
-		if force or delta <= 0.0:
-			cur = tgt
-		elif not is_equal_approx(cur, tgt):
-			var rate := 4.0 if tgt > cur else 6.5
-			cur = move_toward(cur, tgt, minf(1.0, delta * rate))
-		_omni_fade[i] = cur
-		var vis := cur > 0.01
-		if l.visible != vis:
-			l.visible = vis
-		var out_e := _omni_base_energy[i] * cur
-		if vis and absf(l.light_energy - out_e) > 0.001:
-			l.light_energy = out_e
-		_omni_last_written[i] = l.light_energy
+		if is_instance_valid(l):
+			var keep := allowed.has(_omni_zones[i])
+			if l.visible != keep:
+				l.visible = keep
+	for i in _level_spots.size():
+		var s: SpotLight3D = _level_spots[i]
+		if is_instance_valid(s):
+			var keep := allowed.has(_spot_zones[i])
+			if s.visible != keep:
+				s.visible = keep
 
 func active_light_counts() -> Dictionary:
 	var omnis := 0

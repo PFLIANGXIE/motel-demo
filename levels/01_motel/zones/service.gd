@@ -63,7 +63,7 @@ func _laundromat() -> void:
 	PropsKit.plate(w, Vector3(-4.52, 2.77, -11.45), 0, "锅炉  /  B1")
 	PropsKit.shelf(w, Vector3(0.0, 0, -7.32), PI, "supply")
 	var powered := bool(state.get_flag("motel_east_power"))
-	laundry_lamp = w.strip(Vector3(-1.4, 2.8, -9.4), Color("a6e0dc"), 6.2)
+	laundry_lamp = w.strip(Vector3(-1.4, 2.8, -9.4), Color("a6e0dc"), 4.9)
 	laundry_lamp.light_energy = 2.4 if powered else 0.45
 	washer_light = w.light(Vector3(0.45, 1.51, -9.96), Color("ed9847"), 1.25 if powered else 0.15, 3.54)
 	var coin := mechanism("wash_coin", Vector3(0.2, 1.2, -10.65), "wash_complete", "检查三号洗衣机", "滚筒转完停下，机门弹开，滚出一把潮湿的铁钥匙。")

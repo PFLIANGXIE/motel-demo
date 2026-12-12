@@ -28,7 +28,7 @@ func _veranda() -> void:
 	for i in 4:
 		var z := -8.5+5.0*i
 		PropsKit.plate(w, Vector3(13.84, 5.46, z+1.12), -PI/2, str(201+i), 0.64)
-		PropsKit.wall_globe_sconce(w, Vector3(13.86, 5.97, z+1.12), Vector3.LEFT, Color("ffc367") if i < 3 else Color("ff4231"), 1.34)
+		PropsKit.wall_globe_sconce(w, Vector3(13.86, 5.97, z+1.12), Vector3.LEFT, Color("ffc367") if i < 3 else Color("ff4231"), 1.45, 3.6)
 		if i < 3:
 			door("door_motel_"+str(201+i), Vector3(14, FLOOR, z), Vector3.FORWARD if i == 1 else Vector3.BACK,
 				-1 if i == 1 else 1, "推开木门")

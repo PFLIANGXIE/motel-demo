@@ -26,9 +26,10 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _frames(4)
 	_check(g.mode == "play" and g.levels.current_level_id == "01_motel", "new game spawns in indoor reception")
 	var motel_meshes: int = g.levels.current_level.find_children("*", "MeshInstance3D", true, false).size()
-	_check(motel_meshes < 2200, "static chunk batching keeps 01_motel meshes compact (%d < 2200)" % motel_meshes)
+	_check(motel_meshes < 2600, "static chunk batching keeps 01_motel meshes compact (%d < 2600)" % motel_meshes)
 	var lc: Dictionary = g.levels.current_level.active_light_counts()
-	_check(int(lc.get("omnis", 0)) >= 14 and int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget keeps distant lights lit (%d omnis) within GLES3 limits" % int(lc.get("omnis", 0)))
+	_check(int(lc.get("omnis", 0)) >= 14 and int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget keeps all zone lights lit (%d omnis) within GLES3 limits" % int(lc.get("omnis", 0)))
+	_test_zero_walk_light_flips()
 	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible and not g.hud.play_hud.prompt_box.visible, "starts in clean Player Mode with minimal HUD")
 	_key(KEY_F9)
 	await _frames(2)
@@ -371,6 +372,32 @@ func _join_picture() -> void:
 	_bag_click("item_photo_right")
 	_bag_click("combine")
 	_bag_click("item_photo_left")
+
+func _test_zero_walk_light_flips() -> void:
+	var lvl: BaseLevel = g.levels.current_level
+	var saved_zone := lvl._active_light_zone
+	for path_info in [
+		["west_hall", [Vector3(-8.0, 1.55, 6.0), Vector3(-8.0, 1.55, 1.0), Vector3(-8.0, 1.55, -6.5), Vector3(-8.0, 1.55, -15.0), Vector3(-4.4, 1.55, -9.2)]],
+		["courtyard", [Vector3(5.0, 1.55, 8.0), Vector3(5.0, 1.55, 0.0), Vector3(9.5, 1.55, -13.5), Vector3(12.8, 5.35, -8.5), Vector3(12.8, 5.35, 6.5), Vector3(23.5, 0.1, 5.4)]],
+	]:
+		var zname: String = path_info[0]
+		var pts: Array = path_info[1]
+		var flips := 0
+		var prev: Array[bool] = []
+		for p: Vector3 in pts:
+			lvl.update_active_lights(p)
+			var cur: Array[bool] = []
+			for l: OmniLight3D in lvl._level_omnis:
+				cur.append(l.visible)
+			if not prev.is_empty():
+				for i in cur.size():
+					if cur[i] != prev[i]:
+						flips += 1
+			prev = cur
+		_check(flips == 0, "zero light flips while walking across entire " + zname)
+	lvl.update_active_lights(g.player.camera.global_position, 0.0, true)
+	if saved_zone != "":
+		pass
 
 func _test_desk_lamp_stability(stand_at: Vector3, lamp_pos: Vector3) -> void:
 	var lvl: BaseLevel = g.levels.current_level

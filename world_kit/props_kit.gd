@@ -420,8 +420,8 @@ static func neon_motel_pylon(w: BaseLevel, pos: Vector3) -> OmniLight3D:
 	w.box(pos + Vector3(0.85, 4.50, 0.0), Vector3(2.38, 0.56, 0.26), "coal")
 	for sz in [-0.14, 0.14]:
 		w.box(pos + Vector3(0.85, 4.50, sz), Vector3(2.06, 0.30, 0.04), "neon_amber")
-	w.light(pos + Vector3(0.85, 4.5, 0.65), Color("ff9e36"), 1.6, 7.5)
-	return w.light(pos + Vector3(0.85, 5.8, 0.85), Color("ff3d2e"), 2.4, 11.5)
+	w.light(pos + Vector3(0.85, 4.5, 0.65), Color("ff9e36"), 1.6, 5.6)
+	return w.light(pos + Vector3(0.85, 5.8, 0.85), Color("ff3d2e"), 2.4, 9.2)
 
 static func industrial_skyline(w: BaseLevel, center_z: float, x_start: float, count: int, spacing: float) -> void:
 	for i in range(count):

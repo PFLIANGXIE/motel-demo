@@ -93,6 +93,44 @@ func zone_at(p: Vector3) -> String:
 		return "加油站 · 加油雨棚"
 	return "雾中雨夜 · 苍白松前院"
 
+func light_zone_at(p: Vector3) -> String:
+	if p.x < -9.8 and p.z < 1.8:
+		return "room_101" if p.z > -5.4 else ("room_102" if p.z > -10.8 else "room_103")
+	if p.x < 2.2:
+		if p.z >= 1.8:
+			return "west_hall" if p.x < -4.6 else "office"
+		if p.x < -6.2:
+			return "west_hall"
+		if p.z > -2.8:
+			return "cleaning"
+		if p.z > -11.6:
+			return "west_hall"
+		return "boiler"
+	if p.z < -15.5:
+		return "cold_store"
+	if p.x >= 14.0:
+		if p.y > 3.55:
+			if p.z < -6.0:
+				return "room_201"
+			if p.z < -1.0:
+				return "room_202"
+			return "room_203" if p.z < 4.0 else "room_204"
+		if p.z < -6.0:
+			return "booth"
+		if p.z < 1.8:
+			return "store"
+		return "courtyard"
+	return "courtyard"
+
+func visible_light_zones(zone: String) -> Array[String]:
+	match zone:
+		"room_203":
+			return ["room_203", "room_204"]
+		"room_204":
+			return ["room_204", "room_203"]
+		_:
+			return [zone]
+
 func viewmodel_light(p: Vector3) -> Color:
 	if p.x < 2.2 and p.x > -6.2 and p.z < -2.8:
 		return Color("ff8070")
@@ -103,7 +141,7 @@ func viewmodel_light(p: Vector3) -> Color:
 func update_atmosphere(cam: Vector3, delta: float) -> void:
 	flicker_clock += delta
 	if is_instance_valid(road.neon):
-		var pulse := 1.0 if sin(flicker_clock*11.0)+sin(flicker_clock*27.0) > -1.45 else 0.42
+		var pulse := 1.0 if sin(flicker_clock*11.0)+sin(flicker_clock*27.0) > -1.45 else 0.78
 		road.neon.light_energy = 2.4*pulse
 	var outside := cam.x > 2.25 and cam.x < 14.0 and cam.z > -15.5
 	var stair := outside and cam.y > 1.95
