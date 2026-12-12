@@ -63,18 +63,18 @@ func _laundromat() -> void:
 	PropsKit.plate(w, Vector3(-4.52, 2.77, -11.45), 0, "锅炉  /  B1")
 	PropsKit.shelf(w, Vector3(0.0, 0, -7.32), PI, "supply")
 	var powered := bool(state.get_flag("motel_east_power"))
-	w.strip(Vector3(-1.4, 2.8, -9.4), Color("a6e0dc"), 7.4)
-	laundry_lamp = w.light(Vector3(-1.4, 2.55, -9.4), Color("a6e0dc"), 2.6 if powered else 0.35, 7.6)
+	laundry_lamp = w.strip(Vector3(-1.4, 2.8, -9.4), Color("a6e0dc"), 6.2)
+	laundry_lamp.light_energy = 2.4 if powered else 0.45
 	washer_light = w.light(Vector3(0.45, 1.51, -9.96), Color("ed9847"), 1.25 if powered else 0.15, 3.54)
 	var coin := mechanism("wash_coin", Vector3(0.2, 1.2, -10.65), "wash_complete", "检查三号洗衣机", "滚筒转完停下，机门弹开，滚出一把潮湿的铁钥匙。")
 	coin.required_flag = "motel_east_power"
-	coin.flag_locked_hint = "机箱里安静得很，像是断着电。"
-	consume(coin, "laundry_token", "玻璃门锁死了，滚筒里压着一把旧铁钥匙。投币口亮着微弱的黄灯。")
+	coin.flag_locked_hint = "没有通电。"
+	consume(coin, "laundry_token", "需要投币。")
 	var boiler_key := pickup("pickup_boiler_key", "boiler_key", Vector3(0.43, 0.06, -10.05))
 	boiler_key.prompt_text = "拾起潮湿的铁钥匙"
 	reveal(coin, [boiler_key])
 	coin.activated.connect(_start_wash.bind(boiler_key))
-	var bdoor := door("door_boiler", Vector3(-4.52, 0, -11.6), Vector3.LEFT, -1, "推开厚钢门", true, "boiler_key", "", "厚钢门锁死了，黄铜锁芯拧不动。")
+	var bdoor := door("door_boiler", Vector3(-4.52, 0, -11.6), Vector3.LEFT, -1, "推开厚钢门", true, "boiler_key", "", "锁上了。")
 	bdoor.unlock_toast = "铁钥匙拧开了门锁。"
 
 func _start_wash(_game, dropped_key: PickupItem) -> void:

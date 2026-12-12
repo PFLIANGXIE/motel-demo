@@ -1,16 +1,19 @@
 extends RefCounted
 class_name InventorySystem
 ## Categorised backpack + 5-slot quickbar with epistemic (appearance-first) naming.
-## Tabs: tools / puzzle / keys / supplies / evidence.
+## Tabs: tools / puzzle / keys / notes / supplies / evidence.
+## Supports sparse per-tab grid slots so players can freely drag-rearrange items.
 
 signal changed
 
 const HOTBAR_SIZE := 5
-const TABS := ["tools", "puzzle", "keys", "supplies", "evidence"]
+const GRID_MIN_SLOTS := 16
+const TABS := ["tools", "puzzle", "keys", "notes", "supplies", "evidence"]
 const TAB_NAMES := {
 	"tools": "工具",
 	"puzzle": "解谜",
 	"keys": "钥匙",
+	"notes": "纸条",
 	"supplies": "补给",
 	"evidence": "证物",
 }
@@ -18,9 +21,13 @@ const TAB_CODES := {
 	"tools": "TOOLS",
 	"puzzle": "PUZZLE",
 	"keys": "KEYS",
+	"notes": "NOTES",
 	"supplies": "SUPPLY",
 	"evidence": "EVIDENCE",
 }
+
+static func note_item_id(doc_id: String) -> String:
+	return "note_" + doc_id
 
 ## Sensory-first item catalog: describe physical appearance, weight, markings & smell.
 ## Items with `unknown_name` display their physical appearance until examined.
@@ -210,6 +217,7 @@ const RECIPES := [
 var items: Array[String] = []
 var counts: Dictionary = {}
 var hotbar: Array[String] = ["", "", "", "", ""]
+var tab_grids: Dictionary = {}
 var selected_slot := -1
 var used_keys: Dictionary = {}
 var examined: Dictionary = {}
@@ -221,10 +229,79 @@ func reset() -> void:
 	counts.clear()
 	used_keys.clear()
 	examined.clear()
+	tab_grids.clear()
 	hotbar = ["", "", "", "", ""]
 	selected_slot = -1
 	last_bound_slot = -1
 	changed.emit()
+
+func _ensure_grid(tab: String, min_slots := GRID_MIN_SLOTS) -> Array:
+	if not tab_grids.has(tab):
+		tab_grids[tab] = []
+	var arr: Array = tab_grids[tab]
+	var target := maxi(min_slots, ((arr.size() + 3) / 4) * 4)
+	while arr.size() < target:
+		arr.append("")
+	return arr
+
+func grid_slots_for(tab: String) -> Array[String]:
+	var raw := _ensure_grid(tab)
+	var valid_set := items_in_tab(tab)
+	# Remove stale entries not belonging to this tab or removed from inventory.
+	for i in raw.size():
+		var v := str(raw[i])
+		if v != "" and not valid_set.has(v):
+			raw[i] = ""
+	# Place any item in this tab missing from the sparse grid into the first open cell.
+	for id in valid_set:
+		if not raw.has(id):
+			var free := raw.find("")
+			if free < 0:
+				free = raw.size()
+				for _k in 4:
+					raw.append("")
+			raw[free] = id
+	var out: Array[String] = []
+	for entry in raw:
+		out.append(str(entry))
+	return out
+
+func move_grid_item(tab: String, from_idx: int, to_idx: int) -> String:
+	var slots := grid_slots_for(tab)
+	if from_idx < 0 or to_idx < 0 or from_idx >= slots.size() or to_idx >= slots.size() or from_idx == to_idx:
+		return "noop"
+	var src_id: String = slots[from_idx]
+	var dst_id: String = slots[to_idx]
+	if src_id == "":
+		return "noop"
+	if dst_id != "" and not find_recipe(src_id, dst_id).is_empty():
+		return "combine:" + dst_id
+	var raw: Array = tab_grids[tab]
+	raw[to_idx] = src_id
+	raw[from_idx] = dst_id
+	changed.emit()
+	return "moved"
+
+func swap_hotbar(slot_a: int, slot_b: int) -> void:
+	if slot_a < 0 or slot_a >= HOTBAR_SIZE or slot_b < 0 or slot_b >= HOTBAR_SIZE or slot_a == slot_b:
+		return
+	var tmp: String = hotbar[slot_a]
+	hotbar[slot_a] = hotbar[slot_b]
+	hotbar[slot_b] = tmp
+	if selected_slot == slot_a:
+		selected_slot = slot_b
+	elif selected_slot == slot_b:
+		selected_slot = slot_a
+	changed.emit()
+
+func unbind_hotbar_slot(slot: int) -> void:
+	if slot < 0 or slot >= HOTBAR_SIZE:
+		return
+	if hotbar[slot] != "":
+		hotbar[slot] = ""
+		if selected_slot == slot:
+			selected_slot = -1
+		changed.emit()
 
 func register_item(id: String, definition: Dictionary) -> void:
 	custom_defs[id] = definition
@@ -262,6 +339,15 @@ func add_item(id: String, amount := 1) -> bool:
 		return false
 	items.append(id)
 	counts[id] = maxi(1, amount)
+	var tab := tab_of(id)
+	var raw := _ensure_grid(tab)
+	if not raw.has(id):
+		var free_cell := raw.find("")
+		if free_cell < 0:
+			free_cell = raw.size()
+			for _k in 4:
+				raw.append("")
+		raw[free_cell] = id
 	if bool(def.get("quick", false)) and not hotbar.has(id):
 		var free := hotbar.find("")
 		if free >= 0:
@@ -280,6 +366,12 @@ func remove_item(id: String, amount := 1) -> bool:
 	else:
 		items.remove_at(idx)
 		counts.erase(id)
+		var tab := tab_of(id)
+		if tab_grids.has(tab):
+			var raw: Array = tab_grids[tab]
+			var cell := raw.find(id)
+			if cell >= 0:
+				raw[cell] = ""
 		var slot := hotbar.find(id)
 		if slot >= 0:
 			hotbar[slot] = ""
@@ -352,6 +444,7 @@ func serialize() -> Dictionary:
 		"items": items.duplicate(),
 		"counts": counts.duplicate(),
 		"hotbar": hotbar.duplicate(),
+		"tab_grids": tab_grids.duplicate(true),
 		"selected": selected_slot,
 		"used": used_keys.duplicate(),
 		"examined": examined.duplicate(),
@@ -369,6 +462,14 @@ func deserialize(data: Variant) -> void:
 				items.append(entry)
 		for k in data.get("counts", {}):
 			counts[str(k)] = int(data["counts"][k])
+		var grids_in = data.get("tab_grids", {})
+		if grids_in is Dictionary:
+			for tk in grids_in:
+				var arr_out: Array = []
+				for cell in grids_in[tk]:
+					var s := str(cell)
+					arr_out.append(s if items.has(s) else "")
+				tab_grids[str(tk)] = arr_out
 		var hb: Array = data.get("hotbar", [])
 		for i in HOTBAR_SIZE:
 			var v := str(hb[i]) if i < hb.size() else ""

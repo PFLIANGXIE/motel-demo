@@ -82,7 +82,7 @@ func _baggage() -> void:
 		"箱里塞满车票，全印着次日清晨七点一刻。目的地各不相同，检票印却盖着同一个名字。\n\n站台工把无人认领的皮箱一趟趟搬上阁楼，搬到第七十三趟时，把自己家的那只也扛了上来。\n\n封条经手栏里是我的字迹。", "folder", "翻看箱里的牛皮纸夹")
 	cache("door_attic_cache", Vector3(15.04, 7.14, -1.89), "检查绕着铁链的木箱", lid, [note])
 	doc("baggage", Vector3(17.77, 5.108, -1.63), "压在行李上的字条", "202 室",
-		"客人们不肯把箱子存去冷库。07 让我先搬上二楼，说旅馆会替他们收好。\n\n阁楼上那口大箱子绕了矿用粗铁链，钥匙掉进镇上暗房的水池里后再也没找回来。", "paper", "看行李上的纸条")
+		"客人们不肯把箱子存去冷库。07 让我先搬上二楼，说旅馆会替他们收好。\n\n阁楼上那口大箱子绕了矿用粗铁链，钥匙掉进镇上暗房的水池里后再也没找回来。", "crumpled", "看行李上的纸条", "crumpled")
 
 func _observation() -> void:
 	w.room_shell(14, 21, -1, 4, FLOOR, 3.21, decor("green_wallpaper", "dark_carpet"),
@@ -100,7 +100,7 @@ func _observation() -> void:
 	var vent := mechanism("pry_vent", Vector3(18.9, 5.34, 3.72), "vent_open", "撬开粘死的百叶窗", "百叶板撬落了。")
 	vent.required_item = "crowbar"
 	strike_target(vent, Vector3(1.12, 0.69, 0.13))
-	vent.locked_hint = "百叶框被厚油漆粘死了，徒手抠不开。"
+	vent.locked_hint = "卡死了。"
 	var observation := doc("minute_hand", Vector3(18.9, 5.35, 3.85), "隔墙望见的挂钟", "203 室通风口",
 		"透过狭窄的通风口，能望见隔壁墙上挂着一只残缺的表盘。短针没了，细长的红色分针越过八字，停在往后两小格的位置。\n\n下方木桌上静静摆着一台旧卡式录音机。", "fixture", "透过通风口往隔壁看")
 	reveal(vent, [observation], cover)
@@ -110,7 +110,7 @@ func _sealed() -> void:
 		{"w": [opening(6.5)], "n": [VENT]}, {"ceiling": "beams", "trim_only": ["n"], "ext": {"w": "brick", "s": "brick"}, "chamfer": 0.48})
 	var crust := PropsKit.amber_seal(w, Vector3(13.85, 5.0, 6.5))
 	var d := door("door_motel_204_amber", Vector3(14, FLOOR, 6.5), Vector3.BACK, 1, "检查封死的木门", false,
-		"amber_solvent", "", "门缝灌满了黑褐色硬胶，硬得像玻璃，撬棍根本插不进去。", Vector3.ZERO, crust)
+		"amber_solvent", "", "被硬胶封死了。", Vector3.ZERO, crust)
 	d.unlock_flag = "motel_204_melted"
 	crust.visibility_changed.connect(_stop_hum)
 	d.unlock_toast = "黑褐色硬胶顺着门缝化开了。"

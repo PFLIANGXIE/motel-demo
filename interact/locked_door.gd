@@ -8,7 +8,7 @@ var bolt: Node3D
 var required_item := ""
 var required_flag := ""
 var consume_item := false
-var locked_hint := "门被锁住了。"
+var locked_hint := "锁上了。"
 var unlock_toast := "门锁打开了。"
 var unlock_flag := ""
 var open_offset := Vector3(0.0, 0.0, 0.0)
@@ -110,7 +110,7 @@ func interact(game) -> void:
 		return
 	if keep_leaf_solid and latch_released:
 		if _in_swing_arc(game):
-			game.hud.toast("给门让点位置。", 2.1)
+			game.hud.toast("站太近了，推不开。", 2.0)
 			game.hud.rattle()
 		else:
 			_toggle_leaf(game)
@@ -118,7 +118,7 @@ func interact(game) -> void:
 	if _behind_bolt(game):
 		InteractionMotion.blocked(self, game)
 		game.audio.sound("switch", -15, 0.72)
-		game.hud.toast("从里面推不动，另一面像是别着插销。", 2.8)
+		game.hud.toast("无法从这一侧打开。", 2.4)
 		return
 	var ok := true
 	if required_item != "" and not game.state.inventory.has_item(required_item):
@@ -131,7 +131,7 @@ func interact(game) -> void:
 		game.hud.toast(locked_hint, 3.6)
 		return
 	if keep_leaf_solid and _in_swing_arc(game):
-		game.hud.toast("往后退一点，给门让出位置。", 2.1)
+		game.hud.toast("退后一点。", 2.0)
 		game.hud.rattle()
 		return
 	if consume_item and required_item != "":

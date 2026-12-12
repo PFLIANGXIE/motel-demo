@@ -10,11 +10,22 @@ var air := Environment.new()
 var outdoor_mix := 0.0
 var spawns: Dictionary = {}
 var interactables: Array[Node] = []
+var _level_omnis: Array[OmniLight3D] = []
+var _level_spots: Array[SpotLight3D] = []
+var _last_light_pos := Vector3(9999.0, 9999.0, 9999.0)
+var static_batch_stats: Dictionary = {}
+
+const MAX_ACTIVE_OMNIS := 8
+const MAX_ACTIVE_SPOTS := 6
 
 func build(owner_game) -> void:
 	game = owner_game
 	prepare()
 	construct()
+	optimize_static_geometry()
+	_collect_level_lights()
+	var def_spawn := get_spawn("default")
+	update_active_lights(Vector3(def_spawn.get("pos", Vector3.ZERO)) + Vector3.UP * 1.5, true)
 
 func prepare() -> void:
 	architecture.name = "Structure"
@@ -269,6 +280,15 @@ func room_shell(x1: float, x2: float, z1: float, z2: float, y0: float, h: float,
 		floor_slab(x1, x2, z1, z2, y0, str(sv(st, "floor")))
 	_ceiling(x1 + face, x2 - face, z1 + face, z2 - face, y0 + h, st, opts)
 
+func _ceiling_slab(ix1: float, ix2: float, iz1: float, iz2: float, y: float, mat: String) -> void:
+	var nx := maxi(1, ceili((ix2 - ix1) / 4.4))
+	var nz := maxi(1, ceili((iz2 - iz1) / 4.4))
+	var sx := (ix2 - ix1) / float(nx)
+	var sz := (iz2 - iz1) / float(nz)
+	for ix in nx:
+		for iz in nz:
+			box(Vector3(ix1 + (float(ix) + 0.5) * sx, y, iz1 + (float(iz) + 0.5) * sz), Vector3(sx, 0.2, sz), mat)
+
 func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: Dictionary, opts: Dictionary) -> void:
 	var kind: String = str(opts.get("ceiling", "flat"))
 	var cmat: String = str(sv(st, "ceiling"))
@@ -281,7 +301,7 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 		"none":
 			pass
 		"coffered":
-			box(Vector3(cx, ytop + 0.1, cz), Vector3(w + 0.3, 0.2, d + 0.3), cmat)
+			_ceiling_slab(ix1 - 0.15, ix2 + 0.15, iz1 - 0.15, iz2 + 0.15, ytop + 0.1, cmat)
 			var nx := maxi(2, int(round(w / 1.25)))
 			var nz := maxi(2, int(round(d / 1.25)))
 			for i in range(1, nx):
@@ -301,7 +321,7 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 				for j in range(1, nz):
 					cylinder(Vector3(ix1 + w * float(i) / nx, ytop - 0.235, iz1 + d * float(j) / nz), 0.07, 0.03, "gilded", null, 10)
 		"beams":
-			box(Vector3(cx, ytop + 0.1, cz), Vector3(w + 0.3, 0.2, d + 0.3), cmat)
+			_ceiling_slab(ix1 - 0.15, ix2 + 0.15, iz1 - 0.15, iz2 + 0.15, ytop + 0.1, cmat)
 			var along_x := w <= d
 			var span := w if along_x else d
 			var length := d if along_x else w
@@ -325,7 +345,7 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 				box(Vector3(cx, ytop + (raise - drop) * 0.5, zz), Vector3(w + 0.2, drop + raise, bw), cmat)
 			for xx in [ix1 + bw * 0.5, ix2 - bw * 0.5]:
 				box(Vector3(xx, ytop + (raise - drop) * 0.5, cz), Vector3(bw, drop + raise, d - 2.0 * bw + 0.02), cmat)
-			box(Vector3(cx, ytop + raise + 0.1, cz), Vector3(w - 2.0 * bw + 0.1, 0.2, d - 2.0 * bw + 0.1), cmat)
+			_ceiling_slab(ix1 + bw - 0.05, ix2 - bw + 0.05, iz1 + bw - 0.05, iz2 - bw + 0.05, ytop + raise + 0.1, cmat)
 			var tr: String = str(sv(st, "crown"))
 			for zz in [iz1 + bw, iz2 - bw]:
 				box(Vector3(cx, ytop - drop - 0.015, zz), Vector3(w - 2.0 * bw + 0.06, 0.03, 0.06), tr)
@@ -341,7 +361,7 @@ func _ceiling(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, st: D
 		"gable":
 			_gable_ceiling(ix1, ix2, iz1, iz2, ytop, float(opts.get("rise", 1.0)), cmat, bmat, str(sv(st, "skin")), opts.get("skylight"))
 		_:
-			box(Vector3(cx, ytop + 0.1, cz), Vector3(w + 0.3, 0.2, d + 0.3), cmat)
+			_ceiling_slab(ix1 - 0.15, ix2 + 0.15, iz1 - 0.15, iz2 + 0.15, ytop + 0.1, cmat)
 
 func _barrel_vault(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, cmat: String, bmat: String, opts: Dictionary, skin: String) -> void:
 	var along_z := (iz2 - iz1) >= (ix2 - ix1)
@@ -353,6 +373,8 @@ func _barrel_vault(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, 
 	var segs := 16
 	var axis_v := Vector3(0, 0, 1) if along_z else Vector3(1, 0, 0)
 	var cross_v := Vector3(1, 0, 0) if along_z else Vector3(0, 0, 1)
+	var lsegs := maxi(1, ceili((length + 0.3) / 4.4))
+	var lstep := (length + 0.3) / float(lsegs)
 	for k in segs:
 		var a0 := PI * float(k) / segs
 		var a1 := PI * float(k + 1) / segs
@@ -364,8 +386,11 @@ func _barrel_vault(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, 
 		var mid := (p0 + p1) * 0.5 + radial * 0.06
 		var cw := (cross_v * chord.x + Vector3.UP * chord.y).normalized()
 		var rw := (cross_v * radial.x + Vector3.UP * radial.y).normalized()
-		var center := Vector3(cx, ytop, cz) + cross_v * mid.x + Vector3.UP * mid.y
-		obox(center, _rh_basis(cw, rw, axis_v), Vector3(chord.length() + 0.015, 0.12, length + 0.3), cmat)
+		var base_c := Vector3(cx, ytop, cz) + cross_v * mid.x + Vector3.UP * mid.y
+		var bas := _rh_basis(cw, rw, axis_v)
+		for ls in lsegs:
+			var loff := -(length + 0.3) * 0.5 + (float(ls) + 0.5) * lstep
+			obox(base_c + axis_v * loff, bas, Vector3(chord.length() + 0.015, 0.12, lstep), cmat)
 	var rib_count := maxi(2, int(round(length / 1.7)))
 	var rib_list: Array = opts.get("vault_ribs", [])
 	if rib_list.is_empty():
@@ -388,8 +413,12 @@ func _barrel_vault(ix1: float, ix2: float, iz1: float, iz2: float, ytop: float, 
 			var center := Vector3(cx, ytop, cz) + cross_v * mid.x + Vector3.UP * mid.y + axis_v * lf
 			obox(center, _rh_basis(cw, rw, axis_v), Vector3(chord.length() + 0.02, 0.11, 0.14), bmat)
 	# springing ledges along both long walls
+	var ledge_segs := maxi(1, ceili(length / 4.4))
+	var ledge_step := length / float(ledge_segs)
 	for sgn in [-1.0, 1.0]:
-		box(Vector3(cx, ytop + 0.02, cz) + cross_v * (sgn * (r - 0.03)), Vector3(0.07, 0.06, length) if along_z else Vector3(length, 0.06, 0.07), bmat)
+		for ls in ledge_segs:
+			var loff := -length * 0.5 + (float(ls) + 0.5) * ledge_step
+			box(Vector3(cx, ytop + 0.02, cz) + cross_v * (sgn * (r - 0.03)) + axis_v * loff, Vector3(0.07, 0.06, ledge_step) if along_z else Vector3(ledge_step, 0.06, 0.07), bmat)
 	var ends: Array = opts.get("vault_ends", [-1.0, 1.0])
 	for e in ends:
 		var ef: float = float(e)
@@ -673,6 +702,7 @@ func hinged_door(hinge: Vector3, width: float, height: float, along: Vector3, st
 				box(Vector3(width - 0.08, 0.9, sgn * 0.033), Vector3(0.03, 0.07, 0.006), hw, false, body)
 			for y in [0.25, 1.05, height - 0.25]:
 				cylinder(Vector3(0.0, y, 0.0), 0.016, 0.12, hw, body, 8)
+	_batch_rigid_children(body)
 	return body
 
 ## Small number plaque next to/above a door.
@@ -796,3 +826,206 @@ func fence_span(a: Vector3, b: Vector3, height := 2.6, solid := true) -> void:
 		var p := a.lerp(b, (i + 0.5) / float(coils)) + Vector3.UP * (height + 0.14)
 		var t := torus(p, 0.1, 0.115, "steel")
 		t.rotation = Vector3(PI * 0.5, yaw, 0.0)
+
+# ---------------------------------------------------------------- static chunk batching & GL light budget
+
+func _batch_rigid_children(root_node: Node3D) -> void:
+	var buckets: Dictionary = {}
+	var mats: Dictionary = {}
+	for child in root_node.get_children():
+		if not (child is MeshInstance3D):
+			continue
+		if child.get_meta("dynamic", false):
+			continue
+		var m := child as MeshInstance3D
+		if m.mesh == null or m.mesh.get_surface_count() != 1 or not (m.material_override is StandardMaterial3D):
+			continue
+		var mat := m.material_override as StandardMaterial3D
+		var key := "%d:%d" % [mat.get_instance_id(), int(m.cast_shadow)]
+		if not buckets.has(key):
+			buckets[key] = []
+			mats[key] = [mat, m.cast_shadow]
+		(buckets[key] as Array).append(m)
+	for key: String in buckets:
+		var items: Array = buckets[key]
+		if items.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for m: MeshInstance3D in items:
+			st.append_from(m.mesh, 0, m.transform)
+			m.free()
+		var inst := MeshInstance3D.new()
+		inst.mesh = st.commit()
+		inst.material_override = mats[key][0]
+		inst.cast_shadow = mats[key][1]
+		root_node.add_child(inst)
+
+func _rel_xform(node: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur != null and cur != self:
+		if cur is Node3D:
+			xf = (cur as Node3D).transform * xf
+		cur = cur.get_parent()
+	return xf
+
+func _collect_static_meshes(node: Node, out: Array[MeshInstance3D]) -> void:
+	for child in node.get_children():
+		if child is Interactable or child is CPUParticles3D or child is Label3D or child is Camera3D:
+			continue
+		if child is StaticBody3D and child != architecture:
+			continue
+		if child.get_meta("dynamic", false) or child.has_meta("motion"):
+			continue
+		if child is MeshInstance3D:
+			var m := child as MeshInstance3D
+			if m.visible and m.mesh != null and m.mesh.get_surface_count() == 1 and m.material_override is StandardMaterial3D:
+				out.append(m)
+		if child.get_child_count() > 0:
+			_collect_static_meshes(child, out)
+
+func optimize_static_geometry() -> void:
+	var t0 := Time.get_ticks_msec()
+	var meshes: Array[MeshInstance3D] = []
+	_collect_static_meshes(self, meshes)
+	var buckets: Dictionary = {}
+	var mats: Dictionary = {}
+	var shadows: Dictionary = {}
+	for m in meshes:
+		var xf := _rel_xform(m)
+		var aabb := xf * m.get_aabb()
+		var center := aabb.get_center()
+		var mat := m.material_override as StandardMaterial3D
+		var mat_id := mat.get_instance_id()
+		var macro := aabb.size.length() > 11.0
+		var key: String
+		if macro:
+			key = "M:%d:%d:%d:%d:%d" % [floori(center.x / 18.0), floori((center.y + 0.2) / 18.0), floori(center.z / 18.0), mat_id, int(m.cast_shadow)]
+		else:
+			key = "S:%d:%d:%d:%d:%d" % [floori(center.x / 9.0), floori((center.y + 0.2) / 3.8), floori(center.z / 9.0), mat_id, int(m.cast_shadow)]
+		if not buckets.has(key):
+			buckets[key] = []
+			mats[key] = mat
+			shadows[key] = m.cast_shadow
+		(buckets[key] as Array).append([m, xf])
+
+	var batch_root := Node3D.new()
+	batch_root.name = "StaticBatches"
+	add_child(batch_root)
+	var merged_in := 0
+	var batches_created := 0
+	var parents_to_prune: Array[Node] = []
+
+	for key: String in buckets:
+		var items: Array = buckets[key]
+		if items.size() < 2:
+			continue
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for entry in items:
+			var m: MeshInstance3D = entry[0]
+			var xf: Transform3D = entry[1]
+			st.append_from(m.mesh, 0, xf)
+			var p := m.get_parent()
+			if p != null and p != self and not parents_to_prune.has(p):
+				parents_to_prune.append(p)
+			m.free()
+			merged_in += 1
+		var combined := st.commit()
+		var inst := MeshInstance3D.new()
+		inst.mesh = combined
+		inst.material_override = mats[key]
+		inst.cast_shadow = shadows[key]
+		batch_root.add_child(inst)
+		batches_created += 1
+
+	# Clean up now-empty static prop container Node3Ds
+	for p in parents_to_prune:
+		if is_instance_valid(p) and p.get_child_count() == 0 and p.get_class() == "Node3D" and not p.get_meta("dynamic", false):
+			p.free()
+
+	static_batch_stats = {
+		"candidates": meshes.size(),
+		"merged_in": merged_in,
+		"batches": batches_created,
+		"elapsed_ms": Time.get_ticks_msec() - t0,
+	}
+
+func _collect_level_lights() -> void:
+	_level_omnis.clear()
+	_level_spots.clear()
+	_scan_lights(self)
+
+func _scan_lights(node: Node) -> void:
+	for child in node.get_children():
+		if child is OmniLight3D:
+			_level_omnis.append(child as OmniLight3D)
+		elif child is SpotLight3D:
+			_level_spots.append(child as SpotLight3D)
+		if child.get_child_count() > 0:
+			_scan_lights(child)
+
+## Position-only proximity budget for Godot GL Compatibility's 8-per-object / 32-viewport light caps.
+## Strictly independent of camera yaw/pitch so turning the camera never pops a desk lamp on or off!
+func update_active_lights(cam_pos: Vector3, force := false) -> void:
+	if not force and cam_pos.distance_squared_to(_last_light_pos) < 0.04:
+		return
+	_last_light_pos = cam_pos
+	if not _level_omnis.is_empty():
+		var scored: Array = []
+		for l in _level_omnis:
+			if not is_instance_valid(l):
+				continue
+			var lp := l.global_position
+			var d := cam_pos.distance_to(lp)
+			var dy := absf(lp.y - cam_pos.y)
+			var r := l.omni_range
+			var same_floor := dy <= 2.65
+			var stick := -0.55 if l.visible else 0.0
+			var in_room := -28.0 if (same_floor and d <= r + 1.4) else (-12.0 if d <= r * 0.75 else 0.0)
+			var floor_pen := 0.0 if same_floor else (dy * 3.8)
+			var score := d - r * 0.95 + in_room + floor_pen + stick
+			scored.append([score, d, r, l])
+		scored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		for i in scored.size():
+			var item: Array = scored[i]
+			var d: float = item[1]
+			var r: float = item[2]
+			var l: OmniLight3D = item[3]
+			var keep := i < MAX_ACTIVE_OMNIS and (d <= r + 15.0 or (l.visible and d <= r + 16.2))
+			if l.visible != keep:
+				l.visible = keep
+	if not _level_spots.is_empty():
+		var sscored: Array = []
+		for s in _level_spots:
+			if not is_instance_valid(s):
+				continue
+			var sp := s.global_position
+			var d := cam_pos.distance_to(sp)
+			var dy := absf(sp.y - cam_pos.y)
+			var r := s.spot_range
+			var stick := -0.55 if s.visible else 0.0
+			var floor_pen := 0.0 if dy <= 3.6 else (dy * 3.2)
+			sscored.append([d - r * 0.9 + floor_pen + stick, d, r, dy, s])
+		sscored.sort_custom(func(a: Array, b: Array) -> bool: return float(a[0]) < float(b[0]))
+		for i in sscored.size():
+			var item: Array = sscored[i]
+			var d: float = item[1]
+			var r: float = item[2]
+			var dy: float = item[3]
+			var s: SpotLight3D = item[4]
+			var keep := i < MAX_ACTIVE_SPOTS and (d <= r + 12.0 or (s.visible and d <= r + 13.5)) and (dy <= 4.5 or d <= r + 4.0)
+			if s.visible != keep:
+				s.visible = keep
+
+func active_light_counts() -> Dictionary:
+	var omnis := 0
+	var spots := 0
+	for l in _level_omnis:
+		if is_instance_valid(l) and l.visible:
+			omnis += 1
+	for s in _level_spots:
+		if is_instance_valid(s) and s.visible:
+			spots += 1
+	return {"omnis": omnis, "spots": spots, "total_omnis": _level_omnis.size(), "total_spots": _level_spots.size()}

@@ -116,10 +116,11 @@ func _build_south_fog_alley_and_darkroom() -> void:
 	memo.doc_title = "暗房便笺"
 	memo.doc_meta = "血红暗房"
 	memo.doc_body = "【归档组内部便笺】\n\n秋夜合影底片全部重洗：后排哭泣的家属与坍塌纪念碑一律裁去，用黑琥珀乳剂补绘笑脸。镜框里只能留下毫无遗憾的 1988 年秋。"
+	memo.paper_style = "crumpled"
 	memo.prompt_text = "看水槽旁的便笺"
 	memo.position = Vector3(-9.3, 1.07, 4.8)
 	add_child(memo)
-	PropsKit.note(self, memo)
+	PropsKit.note(self, memo, "crumpled")
 	memo.bind_to(self)
 
 	# Supplies: a single dry battery at the end of the chrome sink counter
@@ -213,7 +214,7 @@ func _build_b1_underground_red_tunnel() -> void:
 	tram_portal.station_id = "02_town"
 	tram_portal.required_flag = "tram_powered"
 	tram_portal.prompt_text = "登上矿轨电车"
-	tram_portal.locked_hint = "车厢里黑漆漆的，轨道上没有电流声。"
+	tram_portal.locked_hint = "没有通电。"
 	tram_portal.position = Vector3(-5.2, 1.35, -5.8)
 	add_child(tram_portal)
 	tram_portal.bind_to(self)
@@ -267,6 +268,7 @@ func _build_b1_underground_red_tunnel() -> void:
 	notice.doc_title = "墙上通告"
 	notice.doc_meta = "地下通道"
 	notice.doc_body = "【致全体留守镇民与维护班组】\n\n外界矿价崩盘与大裁员已不可逆转，但黑珀镇不会死去。\n凡自愿签署《秋祭永驻协议》者，均由三号洗煤厂统一注浆封存。\n若发现任何试图拆解封层、散发悲观言论之次品，维护员有权立即以铁器镇压并送回深井。"
+	notice.paper_style = "stained"
 	notice.prompt_text = "看墙上贴着的通告"
 	notice.fixed_fixture = true
 	notice.position = Vector3(10.35, 1.55, 0.2)

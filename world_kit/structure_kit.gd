@@ -186,7 +186,14 @@ func _rh_basis(x: Vector3, y: Vector3, z: Vector3) -> Basis:
 	return Basis(x, y, z)
 
 func floor_slab(x1: float, x2: float, z1: float, z2: float, y: float, material: String) -> void:
-	box(Vector3((x1 + x2) * 0.5, y - 0.12, (z1 + z2) * 0.5), Vector3(x2 - x1, 0.24, z2 - z1), material, true)
+	collision(Vector3((x1 + x2) * 0.5, y - 0.12, (z1 + z2) * 0.5), Vector3(x2 - x1, 0.24, z2 - z1))
+	var nx := maxi(1, ceili((x2 - x1) / 4.4))
+	var nz := maxi(1, ceili((z2 - z1) / 4.4))
+	var sx := (x2 - x1) / float(nx)
+	var sz := (z2 - z1) / float(nz)
+	for ix in nx:
+		for iz in nz:
+			box(Vector3(x1 + (float(ix) + 0.5) * sx, y - 0.12, z1 + (float(iz) + 0.5) * sz), Vector3(sx, 0.24, sz), material, false)
 
 ## Legacy simple wall (kept for the floorplan importer).
 func wall(axis: String, at: float, a: float, b: float, bottom: float, top: float, mat_upper: String, mat_lower := "", lower_h := 1.05) -> void:
@@ -222,11 +229,11 @@ func spot_light(p: Vector3, target: Vector3, color: Color, energy: float, reach:
 		lamp.shadow_normal_bias = 3.0
 	return lamp
 
-func strip(p: Vector3, color: Color, reach: float, along_x := true) -> void:
+func strip(p: Vector3, color: Color, reach: float, along_x := true) -> OmniLight3D:
 	var size := Vector3(1.28, 0.09, 0.26) if along_x else Vector3(0.26, 0.09, 1.28)
 	box(p, size + Vector3(0.1, 0.10, 0.1), "coal")
 	box(p - Vector3(0.0, 0.09, 0.0), size, "warm" if color.r > color.b else "ice")
-	light(p - Vector3(0.0, 0.25, 0.0), color, 1.45, reach)
+	return light(p - Vector3(0.0, 0.25, 0.0), color, 1.45, minf(reach, 5.8))
 
 # ---------------------------------------------------------------- walls with openings
 
@@ -246,9 +253,23 @@ func _n_vec(axis: String) -> Vector3:
 	return Vector3(1, 0, 0) if axis == "x" else Vector3(0, 0, 1)
 
 func _wbox(axis: String, at: float, u0: float, u1: float, y_lo: float, y_hi: float, n: float, tn: float, mat: String, solid := false) -> MeshInstance3D:
-	if u1 - u0 < 0.004 or y_hi - y_lo < 0.004:
+	var span := u1 - u0
+	if span < 0.004 or y_hi - y_lo < 0.004:
 		return null
-	return box(_wp(axis, at, (u0 + u1) * 0.5, (y_lo + y_hi) * 0.5, n), _wsz(axis, u1 - u0, y_hi - y_lo, tn), mat, solid)
+	if span <= 4.8:
+		return box(_wp(axis, at, (u0 + u1) * 0.5, (y_lo + y_hi) * 0.5, n), _wsz(axis, span, y_hi - y_lo, tn), mat, solid)
+	if solid:
+		collision(_wp(axis, at, (u0 + u1) * 0.5, (y_lo + y_hi) * 0.5, n), _wsz(axis, span, y_hi - y_lo, tn))
+	var segs := ceili(span / 4.4)
+	var step := span / float(segs)
+	var first: MeshInstance3D = null
+	for i in segs:
+		var sa := u0 + step * float(i)
+		var sb := sa + step
+		var m := box(_wp(axis, at, (sa + sb) * 0.5, (y_lo + y_hi) * 0.5, n), _wsz(axis, step, y_hi - y_lo, tn), mat, false)
+		if first == null:
+			first = m
+	return first
 
 ## A straight wall run along `axis` ("x": plane x=at spanning z∈[a,b]; "z": plane z=at spanning x∈[a,b]).
 ## openings: [{a, b, top, kind:"door"|"arch"|"window", spring?, sill?}] in run coordinates.

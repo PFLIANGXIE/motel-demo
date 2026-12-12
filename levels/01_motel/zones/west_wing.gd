@@ -42,9 +42,9 @@ func _gallery() -> void:
 	w.angled_wall(Vector2(-7.15, -16.1), Vector2(-6.3, -15.15), 0, 2.95, st)
 	PropsKit.memorial(w, Vector3(-8, 1.85, -16.03))
 	for z: float in [0.5, -5.75, -10.65, -14.85]:
-		PropsKit.wall_globe_sconce(w, Vector3(-9.68, 2.18, z), Vector3.RIGHT, Color("ffddad"), 1.55, 6.1)
+		PropsKit.wall_globe_sconce(w, Vector3(-9.68, 2.18, z), Vector3.RIGHT, Color("ffddad"), 1.60, 4.1)
 	for z: float in [0.81, -2.63, -7.5, -12.75]:
-		PropsKit.wall_globe_sconce(w, Vector3(-6.32, 2.18, z), Vector3.LEFT, Color("cfebc0"), 1.40, 6.0)
+		PropsKit.wall_globe_sconce(w, Vector3(-6.32, 2.18, z), Vector3.LEFT, Color("cfebc0"), 1.48, 4.1)
 	PropsKit.plate(w, Vector3(-6.365, 2.09, -6.77), -PI/2, "洗消  /  出口", 1.45)
 	PropsKit.plate(w, Vector3(-6.365, 2.72, -0.48), -PI/2, "清洁")
 	for i in 3:
@@ -63,13 +63,13 @@ func _guests() -> void:
 			{"ceiling": style, "rise": 0.82, "chamfer": 0.4, "trim_only": ["e"] if i == 0 else ["e", "s"]})
 		var door_id := "door_motel_" + str(101+i)
 		door(door_id, Vector3(-9.8, 0, z), Vector3.BACK, -1, "推开木门",
-			false, "room_101_key" if i == 0 else "", "", "门锁着，铜把手拧不动。")
+			false, "room_101_key" if i == 0 else "", "", "锁上了。")
 	w.gable_roof(-15.75, -9.96, -16.35, 0.55, 4.04, 1.16, "z", "slate_roof", 0.10, "brick", "mahogany", 0, false, false)
 	PropsKit.dining_table_set(w, Vector3(-12.7, 0, -2.5))
 	PropsKit.ceiling_pendant_cone(w, Vector3(-12.7, 2.52, -2.5), Color("ffdcab"), 2.95, 6.6, true, 3.83, "coal")
 	w.light(Vector3(-12.7, 2.66, -2.5), Color("ffbf75"), 0.62, 6.2)
 	doc("room101_letter", Vector3(-12.48, 0.752, -2.76), "桌上的折信", "101 室",
-		"亲爱的妹妹：\n\n别再劝我走了。明早矿务局就会把停工通知钉到门口。可今晚，乔还穿着刚领的工服，拿第一笔工资给我买了双新鞋。\n\n我签了字。只要留在这晚，他就会一遍遍把鞋盒递给我。\n\n刚才收衣服的人走得急，把一枚黄铜洗衣币落在了圆桌上。如果你后来找来这里……请别叫醒我们。", "paper", "看桌上的折信")
+		"亲爱的妹妹：\n\n别再劝我走了。明早矿务局就会把停工通知钉到门口。可今晚，乔还穿着刚领的工服，拿第一笔工资给我买了双新鞋。\n\n我签了字。只要留在这晚，他就会一遍遍把鞋盒递给我。\n\n刚才收衣服的人走得急，把一枚黄铜洗衣币落在了圆桌上。如果你后来找来这里……请别叫醒我们。", "paper", "看桌上的折信", "neat")
 	var tok := pickup("pickup_laundry_token", "laundry_token", Vector3(-12.38, 0.755, -2.13))
 	tok.prompt_text = "拾起桌上的黄铜圆片"
 	PropsKit.cot(w, Vector3(-13.95, 0, -9.37), 0, "shirt")
@@ -78,12 +78,12 @@ func _guests() -> void:
 	PropsKit.desk_lamp(w, Vector3(-11.40, 0.82, -6.0))
 	PropsKit.wall_globe_sconce(w, Vector3(-15.47, 2.16, -8.1), Vector3.RIGHT, Color("8bbcc1"), 1.8)
 	doc("miner_note", Vector3(-12.4, 0.82, -6.15), "揉皱的工资单", "102 室",
-		"连续七天，他们发给我一模一样的工资条，连折痕都在同一道印子上。第八次我没伸手，门外就来了穿深灰外套的人。\n\n我把那张合影扯成了两半。一半塞在床尾钉死的木箱里，另一半从门缝塞给了隔壁。", "paper", "看揉皱的纸片")
+		"连续七天，他们发给我一模一样的工资条，连折痕都在同一道印子上。第八次我没伸手，门外就来了穿深灰外套的人。\n\n我把那张合影扯成了两半。一半塞在床尾钉死的木箱里，另一半从门缝塞给了隔壁。", "crumpled", "看揉皱的纸片", "crumpled")
 	var lid := PropsKit.crate(w, Vector3(-13.58, 0, -7.51))
 	var pry := mechanism("pry_miner", Vector3(-13.58, 0.72, -7.51), "miner_open", "撬开钉死的木箱", "木板撬开了。")
 	pry.required_item = "crowbar"
 	strike_target(pry, Vector3(1.26, 0.18, 0.83))
-	pry.locked_hint = "木板钉得很死，徒手抠不开。"
+	pry.locked_hint = "钉死了。"
 	reveal(pry, [pickup("pickup_photo_left", "photo_left", Vector3(-13.6, 0.516, -7.51))], lid)
 	PropsKit.cot(w, Vector3(-14.2, 0, -12.2), PI, "red_carpet")
 	PropsKit.tallies(w, Vector3(-13, 1.84, -16.065))
@@ -94,7 +94,7 @@ func _guests() -> void:
 	w.light(Vector3(-12.8, 1.82, -14.9), Color("ff583a"), 1.1, 4.8)
 	pickup("pickup_photo_right", "photo_right", Vector3(-12.85, 0.829, -15.36))
 	doc("countdown", Vector3(-12.29, 0.82, -15.5), "桌上的草纸", "103 室",
-		"第一晚，我在墙上刻了四十二道。第二晚，四十一道。今晚数到最后，少掉的是我自己的名字。\n\n门缝底下被塞进来半张撕断的老照片，像是在院子霓虹灯下拍的。", "paper", "看桌上的草纸")
+		"第一晚，我在墙上刻了四十二道。第二晚，四十一道。今晚数到最后，少掉的是我自己的名字。\n\n门缝底下被塞进来半张撕断的老照片，像是在院子霓虹灯下拍的。", "crumpled", "看桌上的草纸", "crumpled")
 
 func _office() -> void:
 	var ops := {"w": [opening(4.85)], "e": [window(4.85, 2.2)], "n": [opening(0.45)]}

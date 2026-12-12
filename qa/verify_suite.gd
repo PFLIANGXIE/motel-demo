@@ -25,6 +25,10 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	g.start_new_game()
 	await _frames(4)
 	_check(g.mode == "play" and g.levels.current_level_id == "01_motel", "new game spawns in indoor reception")
+	var motel_meshes: int = g.levels.current_level.find_children("*", "MeshInstance3D", true, false).size()
+	_check(motel_meshes < 1600, "static chunk batching keeps 01_motel meshes compact (%d < 1600)" % motel_meshes)
+	var lc: Dictionary = g.levels.current_level.active_light_counts()
+	_check(int(lc.get("omnis", 99)) <= BaseLevel.MAX_ACTIVE_OMNIS and int(lc.get("spots", 99)) <= BaseLevel.MAX_ACTIVE_SPOTS, "active light budget within GLES3 limits")
 	_check(not g.is_dev_mode() and not g.hud.play_hud.corner_box.visible and not g.hud.play_hud.prompt_box.visible, "starts in clean Player Mode with minimal HUD")
 	_key(KEY_F9)
 	await _frames(2)
@@ -45,7 +49,8 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 
 	# 2. Indoor Reception: read ledger, pick up crowbar, Room 101 key & dry batteries (supplies stack)
 	await _focus_and_use(ledger_node, Vector3(-8.5, 0.05, 4.88))
-	_check(g.mode == "document" and g.state.documents.has("motel_ledger"), "motel ledger recorded")
+	_check(g.mode == "document" and g.doc_sheet_only and g.state.documents.has("motel_ledger"), "motel ledger opens as tactile single sheet")
+	_check(g.state.inventory.items_in_tab("notes").has("note_motel_ledger") and str(g.state.get_document("motel_ledger").get("paper_style", "")) == "ledger", "motel ledger stored as ledger paper item in notes tab")
 	g.set_mode("play")
 	await _frames(2)
 
@@ -76,7 +81,7 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 
 	# Grounded Room 101 key sits directly by reception key rack (no nonsensical key-rack combo safe)
 	await _use("door_motel_101", Vector3(-8.2, 0.05, -2.45))
-	_check(not g.state.is_door_unlocked("door_motel_101"), "101 locked before claiming its key")
+	_check(not g.state.is_door_unlocked("door_motel_101") and g.hud.play_hud.toast_lbl.text == "锁上了。", "101 locked shows concise Player message")
 	await _use("pickup_room_101_key", Vector3(-8.5, 0.05, 3.92))
 	var inv: InventorySystem = g.state.inventory
 	_check(inv.items_in_tab("keys").has("room_101_key"), "brass key stored in keys tab")
@@ -87,17 +92,23 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _use("pickup_laundry_token", Vector3(-11.39, 0.05, -2.1))
 	_check(inv.items_in_tab("puzzle").has("laundry_token"), "coin on 101 table")
 
-	# Verify all catalog items produce crisp 32x32 pixel-art icons
+	# Verify all catalog items + 4 paper styles produce crisp 32x32 pixel-art icons
 	var all_icons_32 := true
 	for cid: String in InventorySystem.CATALOG:
 		var cdef: Dictionary = InventorySystem.CATALOG[cid]
 		var tex := PixelIcons.get_icon(str(cdef.get("icon", "unknown")))
 		if tex == null or tex.get_size() != Vector2(32, 32):
 			all_icons_32 = false
-	_check(all_icons_32, "every catalog item renders a crisp 32x32 pixel-art icon")
+	for picon: String in ["note_crumpled", "note_stained", "note_neat", "note_ledger"]:
+		var ptex := PixelIcons.get_icon(picon)
+		if ptex == null or ptex.get_size() != Vector2(32, 32):
+			all_icons_32 = false
+	_check(all_icons_32, "every catalog item and paper style renders a crisp 32x32 pixel-art icon")
 
 	await _use("door_motel_102", Vector3(-8, 0.05, -8.1))
 	await _read_at("miner_note", Vector3(-12.4, 0.05, -7.28))
+	_check(str(g.state.get_document("miner_note").get("paper_style", "")) == "crumpled" and str(g.state.get_document("room101_letter").get("paper_style", "")) == "neat", "distinct crumpled and neat paper styles assigned")
+	await _test_desk_lamp_stability(Vector3(-12.2, 0.05, -7.2), Vector3(-11.4, 1.11, -6.0))
 	await _use("pry_miner", Vector3(-12.35, 0.05, -7.63))
 	await _use("pickup_photo_left", Vector3(-12.35, 0.05, -7.63))
 	await _use("door_motel_103", Vector3(-8, 0.05, -13.5))
@@ -108,9 +119,11 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _use("office", Vector3(-5.94, 0.05, 4.85))
 	await _read_at("gate_procedure", Vector3(-1.19, 0.05, 5.62))
 
-	# Photo halves combine & examine as narrative clue (no magic paper-on-safe gate!)
+	# Photo halves combine, drag-and-drop grid/hotbar & paper-note hotbar viewing!
 	g.set_mode("inventory")
-	_key(KEY_E)
+	await _test_backpack_dnd_and_notes()
+	g.hud.backpack_view.active_tab = "puzzle"
+	g.hud.backpack_view._render()
 	_join_picture()
 	var merged: TextureRect = g.hud.backpack_view.detailed_icon
 	_check(g.hud.backpack_view.selected_id == "festival_photo" and merged.modulate.a == 0.0, "combination assembles the two icons before revealing the print")
@@ -129,7 +142,7 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _read_at("janitor", Vector3(-3.12, 0.05, -0.15))
 	await _use("service_office", Vector3(0.45, 0.05, 3.1))
 	await _use("shortcut_cleaning", Vector3(0.58, 0.05, -0.55))
-	_check(not g.state.is_door_unlocked("shortcut_cleaning"), "cleaning room bolt rejects approach from inside")
+	_check(not g.state.is_door_unlocked("shortcut_cleaning") and g.hud.play_hud.toast_lbl.text == "无法从这一侧打开。", "cleaning room bolt rejects approach from inside with concise message")
 
 	# Grounded Wash Hall & Laundromat causality:
 	# 1) Wash Hall East exit is bolted from outside (courtyard side)
@@ -354,6 +367,80 @@ func _join_picture() -> void:
 	_bag_click("combine")
 	_bag_click("item_photo_left")
 
+func _test_desk_lamp_stability(stand_at: Vector3, lamp_pos: Vector3) -> void:
+	var lvl: BaseLevel = g.levels.current_level
+	var nearest: OmniLight3D = null
+	var best_d := 999.0
+	for l: OmniLight3D in lvl._level_omnis:
+		if is_instance_valid(l):
+			var d := l.global_position.distance_to(lamp_pos)
+			if d < best_d:
+				best_d = d
+				nearest = l
+	_check(nearest != null and best_d < 0.8, "located Room 102 desk lamp light")
+	if nearest == null:
+		return
+	var steady := true
+	for i in 8:
+		g.player.place(stand_at, float(i) * PI * 0.25, 0.0)
+		await _frames(1)
+		if not nearest.visible:
+			steady = false
+	_check(steady, "Room 102 desk lamp stays steadily lit across full 360-deg camera rotation")
+
+func _test_backpack_dnd_and_notes() -> void:
+	var inv: InventorySystem = g.state.inventory
+	var bag: BackpackMenu = g.hud.backpack_view
+	# 1. Drag flashlight from tools grid slot 0 to empty grid slot 7
+	bag.active_tab = "tools"
+	bag._render()
+	var src_slot := bag.find_child("item_flashlight", true, false) as BackpackSlot
+	var dst_slot := bag.find_child("grid_slot_7", true, false) as BackpackSlot
+	_check(src_slot != null and dst_slot != null, "draggable BackpackSlot instances found in tools grid")
+	if src_slot and dst_slot:
+		var payload: Variant = src_slot._get_drag_data(Vector2.ZERO)
+		_check(dst_slot._can_drop_data(Vector2.ZERO, payload), "empty grid cell accepts dragged item")
+		dst_slot._drop_data(Vector2.ZERO, payload)
+		_check(inv.grid_slots_for("tools")[7] == "flashlight" and inv.grid_slots_for("tools")[0] == "", "dragging moves item to target sparse grid cell")
+	# 2. Switch to notes tab & drag crumpled miner_note onto Hotbar slot 3 (index 2)
+	bag.active_tab = "notes"
+	bag._render()
+	var note_slot := bag.find_child("item_note_miner_note", true, false) as BackpackSlot
+	var hb2 := bag.find_child("hotbar_slot_2", true, false) as BackpackSlot
+	var hb3 := bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
+	_check(note_slot != null and hb2 != null and hb3 != null, "notes tab item and hotbar drop slots ready")
+	if note_slot and hb2:
+		var npay: Variant = note_slot._get_drag_data(Vector2.ZERO)
+		_check(hb2._can_drop_data(Vector2.ZERO, npay), "hotbar slot accepts dragged paper note")
+		hb2._drop_data(Vector2.ZERO, npay)
+		_check(inv.hotbar[2] == "note_miner_note", "paper note bound to hotbar slot 3 via drag-and-drop")
+	# 3. Swap Hotbar slot 3 -> Hotbar slot 4 via drag-and-drop
+	hb2 = bag.find_child("hotbar_slot_2", true, false) as BackpackSlot
+	hb3 = bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
+	if hb2 and hb3:
+		var hpay: Variant = hb2._get_drag_data(Vector2.ZERO)
+		_check(hb3._can_drop_data(Vector2.ZERO, hpay), "hotbar slot accepts swap from another hotbar slot")
+		hb3._drop_data(Vector2.ZERO, hpay)
+		_check(inv.hotbar[3] == "note_miner_note" and inv.hotbar[2] == "", "dragging between hotbar slots swaps bindings")
+	# 4. Open note directly from Hotbar slot 4 during play mode, then press 4 again to close!
+	g.set_mode("play")
+	g.hotbar_select(3)
+	_check(g.mode == "document" and g.doc_sheet_only and g.active_doc_id == "miner_note", "pressing hotbar note opens tactile single-sheet paper")
+	_key(KEY_4)
+	_check(g.mode == "play", "pressing same hotbar key puts paper note back down")
+	# 5. Drag Hotbar slot 4 back onto grid to unbind cleanly
+	g.set_mode("inventory")
+	bag = g.hud.backpack_view
+	bag.active_tab = "notes"
+	bag._render()
+	hb3 = bag.find_child("hotbar_slot_3", true, false) as BackpackSlot
+	var any_grid := bag.find_child("grid_slot_10", true, false) as BackpackSlot
+	if hb3 and any_grid:
+		var upay: Variant = hb3._get_drag_data(Vector2.ZERO)
+		_check(any_grid._can_drop_data(Vector2.ZERO, upay), "grid accepts dragged hotbar item to unbind")
+		any_grid._drop_data(Vector2.ZERO, upay)
+		_check(inv.hotbar[3] == "", "dragging hotbar item back to grid unbinds it")
+
 func _test_hand() -> void:
 	var inv: InventorySystem = g.state.inventory
 	var saved := inv.hotbar.duplicate()
@@ -492,65 +579,62 @@ func _capture_frames(dir: String) -> void:
 	g.hud.flash_hotbar(0)
 	await _scene(dir, "hud_dev_mode", Vector3(-8.45, 0.04, 4.88), Vector3(-9.82, 1.135, 4.88))
 
-	# 4. Crisp 32x32 Hotbar icons in Green Corridor (Dev Mode)
-	await _scene(dir, "hud_corridor_hotbar32", Vector3(-8, 0.04, 1.33), Vector3(-8, 1.69, -15.9))
-
-	# 5. Backpack Tools Tab (32x32 grid icons + 64x64 magnifier + 32x32 quickbar preview)
+	# 4. Semi-transparent Backpack Tools Tab (with flashlight dragged into slot 6 + note on Hotbar 5!)
+	g.state.collect_document("motel_ledger", "旅馆登记簿", "前台柜面", "1988 年 10 月 17 日　秋夜\n20:03　103　未签字，拒绝交出手表。\n21:17　101　玛莎·韦尔，已签字。\n21:40　204　拒签，已移交处理。", "ledger")
+	g.state.collect_document("room101_letter", "桌上的折信", "101 室", "亲爱的妹妹：\n\n别再劝我走了。明早矿务局就会把停工通知钉到门口。可今晚，乔还穿着刚领的工服，拿第一笔工资给我买了双新鞋。\n\n如果你后来找来这里……请别叫醒我们。", "neat")
+	g.state.collect_document("miner_note", "揉皱的工资单", "102 室", "连续七天，他们发给我一模一样的工资条，连折痕都在同一道印子上。第八次我没伸手，门外就来了穿深灰外套的人。\n\n我把那张合影扯成了两半。", "crumpled")
+	g.state.collect_document("gate_procedure", "值班交接单", "经理室", "北面道闸的钥匙锁在墙角绿铁柜里。密码没改，还是前台挂钟停摆的那一刻。", "stained")
+	g.state.inventory.move_grid_item("tools", 0, 6)
+	g.state.inventory.bind_hotbar(4, "note_miner_note")
+	g.state.settings["dev_mode"] = false
+	g.hud.refresh_play_style()
 	g.set_mode("inventory")
 	await _frames(4)
-	await _snap(dir, "ui_backpack_tools_32")
+	await _snap(dir, "ui_backpack_glass_tools")
 
-	# 6. Backpack Keys Tab (Green 101 key, Wet Iron B1 boiler key, Red GATE-01 key)
-	g.hud.backpack_view.active_tab = "keys"
-	g.hud.backpack_view.selected_id = "boiler_key"
+	# 5. Semi-transparent Backpack Notes Tab (crumpled, stained, neat, ledger 32x32 paper icons!)
+	g.hud.backpack_view.active_tab = "notes"
+	g.hud.backpack_view.selected_id = "note_miner_note"
 	g.hud.backpack_view._render()
 	await _frames(4)
-	await _snap(dir, "ui_backpack_keys_32")
+	await _snap(dir, "ui_backpack_glass_notes")
 
-	# 7. Backpack Puzzle Tab (combine photo + examine back, alongside ceramic fuse & brass coin!)
-	g.hud.backpack_view.active_tab = "puzzle"
-	g.hud.backpack_view._render()
-	_join_picture()
-	await _frames(20)
-	_key(KEY_F)
-	await _frames(6)
-	await _snap(dir, "ui_backpack_puzzle_32")
-
-	# 8. Player Mode clean Archive Paper (no chapter tags / no bottom control hints)
-	g.state.settings["dev_mode"] = false
+	# 6. Tactile single-sheet CRUMPLED stained paper (opened via Hotbar slot 5!)
 	g.set_mode("play")
-	await _aim(_find_interactable("doc_motel_ledger"), Vector3(-8.45, 0.04, 4.88))
-	g.use_focused()
-	await _frames(4)
-	await _snap(dir, "ui_archive_player")
+	g.hotbar_select(4)
+	await _frames(5)
+	await _snap(dir, "paper_crumpled_sheet")
 
-	# 9. Pause Menu showing live [F9] Player/Developer mode switch
-	g.set_mode("pause")
-	await _frames(4)
-	await _snap(dir, "ui_pause_mode_switch")
+	# 7. Tactile single-sheet NEAT ruled letter
+	g.open_document("room101_letter", true)
+	await _frames(5)
+	await _snap(dir, "paper_neat_sheet")
 
-	# 10. Manager's Safe Lock Panel with 1042
+	# 8. Tactile single-sheet LEDGER page
+	g.open_document("motel_ledger", true)
+	await _frames(5)
+	await _snap(dir, "paper_ledger_sheet")
+
+	# 9. Full semi-transparent Archive Browser ([J])
+	g.open_document("gate_procedure", false)
+	await _frames(5)
+	await _snap(dir, "paper_archive_browser")
+
+	# 10. Desk lamp angle stability test in Room 102 (looking straight at lamp vs looking obliquely away)
 	g.set_mode("play")
-	await _scene(dir, "manager_safe_room", Vector3(-2.1, 0.04, 5.12), Vector3(-2.6, 1.01, 3.14))
-	_find_interactable("manager_safe").interact(g)
-	g.hud.lock_view.press("1")
-	g.hud.lock_view.press("0")
-	g.hud.lock_view.press("4")
-	await _frames(4)
-	await _snap(dir, "ui_lock_1042")
-	g.set_mode("play")
+	await _scene(dir, "desk_lamp_angle_a", Vector3(-12.6, 0.04, -7.8), Vector3(-11.4, 1.05, -6.0))
+	await _scene(dir, "desk_lamp_angle_b", Vector3(-12.6, 0.04, -7.8), Vector3(-14.2, 1.20, -6.5))
 
-	# 11. Laundromat powered & Washer #3 dropped boiler_key
-	_find_interactable("mech_motel_east_power").interact(g)
-	_find_interactable("wash_coin").interact(g)
-	await _frames(28)
-	await _scene(dir, "laundry_boiler_key", Vector3(-1.4, 0.04, -8.2), Vector3(0.4, 0.55, -10.5))
+	# 11. Courtyard wide shot looking across batched motel & service buildings
+	await _scene(dir, "courtyard_wide_batched", Vector3(5.8, 0.04, 5.2), Vector3(12.2, 2.3, -8.5))
 
 	g.quit_game(0 if failures == 0 else 2)
 
 func _scene(dir: String, id: String, at: Vector3, target: Vector3) -> void:
 	var d := (target-at-Vector3.UP*1.55).normalized()
 	g.player.place(at, atan2(-d.x, -d.z), asin(d.y))
+	if g.levels.current_level.has_method("update_active_lights"):
+		g.levels.current_level.update_active_lights(at + Vector3.UP * 1.55, true)
 	g.levels.current_level.update_atmosphere(at+Vector3.UP*1.55, 2.0)
 	g.hud.toast_time = 0.0
 	await _frames(5)

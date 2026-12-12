@@ -84,30 +84,52 @@ static func frame(kind: String, pad := Vector2(6, 4)) -> StyleBoxTexture:
 	match kind:
 		"panel":
 			spec = [Color("030303"), BRASS, Color("1a130c"), Color(0.055, 0.050, 0.045, 0.96), AMBER]
+		"panel_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.88), Color(0.58, 0.41, 0.21, 0.92), Color(0.11, 0.08, 0.04, 0.58), Color(0.04, 0.038, 0.034, 0.66), AMBER]
 		"panel_moss":
 			spec = [Color("030303"), Color("3c4a3a"), Color("0c120e"), Color(0.06, 0.08, 0.07, 0.94), Color("6c8a68")]
+		"panel_moss_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.80), Color(0.27, 0.35, 0.26, 0.86), Color(0.05, 0.08, 0.06, 0.48), Color(0.045, 0.065, 0.055, 0.46), Color(0.45, 0.58, 0.43, 0.88)]
 		"plate":
 			spec = [Color(0, 0, 0, 0.85), Color(0.36, 0.26, 0.14, 0.85), Color(0, 0, 0, 0.5), Color(0.03, 0.03, 0.03, 0.72), Color(0, 0, 0, 0)]
 		"slot":
 			spec = [Color("030303"), Color("2c241b"), Color("070605"), Color(0.07, 0.065, 0.06, 0.92), Color(0, 0, 0, 0)]
+		"slot_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.78), Color(0.24, 0.19, 0.14, 0.82), Color(0.04, 0.035, 0.03, 0.42), Color(0.05, 0.046, 0.042, 0.48), Color(0, 0, 0, 0)]
+		"slot_empty_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.52), Color(0.20, 0.16, 0.11, 0.56), Color(0.03, 0.025, 0.02, 0.24), Color(0.035, 0.032, 0.028, 0.26), Color(0, 0, 0, 0)]
 		"slot_hover":
 			spec = [Color("030303"), Color("6a4c28"), Color("0a0806"), Color(0.11, 0.095, 0.08, 0.95), Color(0, 0, 0, 0)]
+		"slot_hover_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.86), Color(0.62, 0.44, 0.21, 0.94), Color(0.08, 0.06, 0.04, 0.55), Color(0.12, 0.095, 0.065, 0.68), Color(0, 0, 0, 0)]
 		"slot_on":
 			spec = [Color("030303"), AMBER, Color("3a2410"), Color(0.16, 0.11, 0.06, 0.96), Color(0, 0, 0, 0)]
+		"slot_on_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.90), AMBER, Color(0.24, 0.15, 0.07, 0.72), Color(0.18, 0.12, 0.06, 0.74), Color(0, 0, 0, 0)]
 		"slot_evidence":
 			spec = [Color("030303"), BLOOD, Color("1c0806"), Color(0.10, 0.05, 0.04, 0.95), Color(0, 0, 0, 0)]
+		"slot_evidence_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.86), BLOOD, Color(0.14, 0.04, 0.03, 0.60), Color(0.12, 0.05, 0.04, 0.62), Color(0, 0, 0, 0)]
 		"button":
 			spec = [Color("030303"), Color("3e3022"), Color("0a0806"), Color(0.09, 0.08, 0.07, 0.95), Color(0, 0, 0, 0)]
+		"button_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.82), Color(0.32, 0.24, 0.16, 0.86), Color(0.06, 0.05, 0.04, 0.46), Color(0.08, 0.07, 0.06, 0.58), Color(0, 0, 0, 0)]
 		"button_hover":
 			spec = [Color("030303"), AMBER, Color("2a1a0a"), Color(0.17, 0.12, 0.07, 0.97), Color(0, 0, 0, 0)]
+		"button_hover_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.88), AMBER, Color(0.20, 0.13, 0.06, 0.66), Color(0.18, 0.13, 0.07, 0.76), Color(0, 0, 0, 0)]
 		"button_press":
 			spec = [Color("030303"), BRASS, Color("000000"), Color(0.05, 0.04, 0.03, 0.97), Color(0, 0, 0, 0)]
 		"button_off":
 			spec = [Color("030303"), Color("2a2622"), Color("0a0908"), Color(0.06, 0.06, 0.06, 0.8), Color(0, 0, 0, 0)]
 		"tab":
 			spec = [Color("030303"), Color("2c241b"), Color("0a0806"), Color(0.06, 0.055, 0.05, 0.95), Color(0, 0, 0, 0)]
+		"tab_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.80), Color(0.24, 0.19, 0.14, 0.82), Color(0.05, 0.045, 0.04, 0.44), Color(0.055, 0.05, 0.045, 0.52), Color(0, 0, 0, 0)]
 		"tab_on":
 			spec = [Color("030303"), AMBER, Color("2a1a0a"), Color(0.20, 0.13, 0.06, 0.98), Color(0, 0, 0, 0)]
+		"tab_on_glass":
+			spec = [Color(0.01, 0.01, 0.01, 0.90), AMBER, Color(0.22, 0.14, 0.06, 0.70), Color(0.21, 0.14, 0.06, 0.78), Color(0, 0, 0, 0)]
 		"paper":
 			spec = [Color("1a140e"), Color("8a7a5c"), Color("b8aa8a"), PAPER, Color(0, 0, 0, 0)]
 		"keycap":
@@ -273,6 +295,18 @@ static func style_button(b: Button, kind := "button", px := 12, active := false,
 		b.add_theme_stylebox_override("pressed", frame("tab_on", pad))
 		b.add_theme_stylebox_override("focus", frame("tab_on" if active else "slot_hover", pad))
 		b.add_theme_stylebox_override("disabled", frame("button_off", pad))
+	elif kind == "tab_glass":
+		b.add_theme_stylebox_override("normal", frame("tab_on_glass" if active else "tab_glass", pad))
+		b.add_theme_stylebox_override("hover", frame("tab_on_glass", pad))
+		b.add_theme_stylebox_override("pressed", frame("tab_on_glass", pad))
+		b.add_theme_stylebox_override("focus", frame("tab_on_glass" if active else "slot_hover_glass", pad))
+		b.add_theme_stylebox_override("disabled", frame("button_off", pad))
+	elif kind == "button_glass":
+		b.add_theme_stylebox_override("normal", frame("slot_on_glass" if active else "button_glass", pad))
+		b.add_theme_stylebox_override("hover", frame("button_hover_glass", pad))
+		b.add_theme_stylebox_override("pressed", frame("button_press", pad))
+		b.add_theme_stylebox_override("focus", frame("button_hover_glass", pad))
+		b.add_theme_stylebox_override("disabled", frame("button_off", pad))
 	elif kind == "bare":
 		var e := empty_box()
 		b.add_theme_stylebox_override("normal", e)
@@ -319,3 +353,142 @@ static func style_scroll(sc: ScrollContainer, light_paper := false) -> void:
 	vb.add_theme_stylebox_override("grabber", grab)
 	vb.add_theme_stylebox_override("grabber_highlight", grab_hi)
 	vb.add_theme_stylebox_override("grabber_pressed", grab_hi)
+
+## Procedural tactile pixel-art paper sheet StyleBoxTexture ("crumpled", "stained", "neat", "ledger").
+static func paper_sheet(style: String, pad := Vector2(14, 12)) -> StyleBoxTexture:
+	var key := "paper_sheet_" + style
+	var tex := _cached(key, func(): return _build_paper_image(style))
+	var sb := StyleBoxTexture.new()
+	sb.texture = tex
+	sb.texture_margin_left = 10
+	sb.texture_margin_right = 10
+	sb.texture_margin_top = 10
+	sb.texture_margin_bottom = 10
+	sb.content_margin_left = pad.x + (14.0 if style == "ledger" else (6.0 if style == "neat" else 0.0))
+	sb.content_margin_right = pad.x
+	sb.content_margin_top = pad.y
+	sb.content_margin_bottom = pad.y
+	return sb
+
+static func _paper_hash(x: int, y: int) -> float:
+	var n := (x * 374761393 + y * 668265263) ^ ((x * 1274126177) >> 13)
+	n = (n ^ (n >> 13)) * 1274126177
+	return float((n ^ (n >> 16)) & 0xFF) / 255.0
+
+static func _build_paper_image(style: String) -> Image:
+	var w := 180
+	var h := 140
+	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	var base := Color("dfd5bc")
+	var edge := Color("8d7d5f")
+	var out_c := Color("19130d")
+	if style == "crumpled":
+		base = Color("c9b995")
+		edge = Color("766143")
+	elif style == "stained":
+		base = Color("d3c5a3")
+		edge = Color("847254")
+	elif style == "neat":
+		base = Color("e6dec8")
+		edge = Color("9e9378")
+	elif style == "ledger":
+		base = Color("dfd3b6")
+		edge = Color("785f46")
+
+	for y in h:
+		for x in w:
+			var margin_l := 1
+			var margin_r := w - 2
+			var margin_t := 1
+			var margin_b := h - 2
+			if style == "crumpled":
+				# Ragged torn notches along paper perimeter
+				margin_l += int(absf(sin(float(y) * 0.27)) * 3.0) + (2 if y % 29 < 3 else 0)
+				margin_r -= int(absf(cos(float(y) * 0.31 + 1.1)) * 3.0) + (2 if (y + 11) % 33 < 3 else 0)
+				margin_t += int(absf(sin(float(x) * 0.23 + 0.7)) * 3.0) + (2 if x % 37 < 4 else 0)
+				margin_b -= int(absf(cos(float(x) * 0.29 + 2.0)) * 3.0) + (2 if (x + 17) % 31 < 4 else 0)
+			elif style == "stained":
+				# Minor worn nicks at corners
+				if (x < 4 and y < 4) or (x > w - 5 and y > h - 5):
+					margin_t = 3
+					margin_b = h - 4
+			if x < margin_l or x > margin_r or y < margin_t or y > margin_b:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+				continue
+			if x == margin_l or x == margin_r or y == margin_t or y == margin_b:
+				img.set_pixel(x, y, out_c)
+				continue
+			if x == margin_l + 1 or x == margin_r - 1 or y == margin_t + 1 or y == margin_b - 1:
+				img.set_pixel(x, y, edge)
+				continue
+
+			var c := base
+			var n := _paper_hash(x, y)
+			var grain := (n - 0.5) * (0.075 if style == "crumpled" else (0.045 if style == "stained" else 0.02))
+			c = Color(clampf(c.r + grain, 0.0, 1.0), clampf(c.g + grain, 0.0, 1.0), clampf(c.b + grain, 0.0, 1.0), 1.0)
+
+			if style == "crumpled":
+				# Subtle 3D paper-facet fold planes + delicate crease ridges (not harsh lines)
+				var p1 := (float(x) * 0.72 + float(y) * 0.69) - 118.0
+				var p2 := (float(x) * 0.64 - float(y) * 0.77) - 12.0
+				var p3 := float(y) - 68.0 - sin(float(x) * 0.07) * 5.0
+				var p4 := float(x) - 92.0 - cos(float(y) * 0.08) * 4.0
+				var facet := (0.025 if p1 > 0.0 else -0.020) + (0.022 if p2 > 0.0 else -0.018) + (0.016 if p3 > 0.0 else -0.014)
+				c = Color(clampf(c.r + facet, 0.0, 1.0), clampf(c.g + facet, 0.0, 1.0), clampf(c.b + facet * 0.9, 0.0, 1.0), 1.0)
+				for dd: float in [absf(p1), absf(p2), absf(p3), absf(p4)]:
+					if dd < 0.95:
+						c = c.darkened(0.11)
+					elif dd < 2.2:
+						c = c.lightened(0.055)
+				# Organic brown oil/water stains + grime specks
+				var s1 := Vector2(float(x) - 144.0, float(y) - 108.0).length()
+				if s1 < 22.0 + sin(float(x) * 0.25) * 4.0:
+					c = c.lerp(Color("7b5431"), 0.30 if s1 > 14.0 else 0.19)
+				var s2 := Vector2(float(x) - 34.0, float(y) - 28.0).length()
+				if s2 < 15.0 + cos(float(y) * 0.3) * 3.0:
+					c = c.lerp(Color("6c4a2b"), 0.22)
+				var s3 := Vector2(float(x) - 138.0, float(y) - 24.0).length()
+				if s3 < 11.0:
+					c = c.lerp(Color("5d3520"), 0.20)
+				if n > 0.986:
+					c = c.darkened(0.32)
+			elif style == "stained":
+				# Crisp center fold creases (horizontal + vertical)
+				if absi(x - w / 2) <= 0:
+					c = c.darkened(0.18)
+				elif x == w / 2 + 1:
+					c = c.lightened(0.08)
+				if absi(y - h / 2) <= 0:
+					c = c.darkened(0.18)
+				elif y == h / 2 + 1:
+					c = c.lightened(0.08)
+				# Damp corner discoloration + coffee ring
+				var corner_d := Vector2(float(x) - 18.0, float(y) - 124.0).length()
+				if corner_d < 28.0:
+					c = c.lerp(Color("8a6d45"), clampf(1.0 - corner_d / 28.0, 0.0, 1.0) * 0.32)
+				var ring_d := Vector2(float(x) - 146.0, float(y) - 110.0).length()
+				if absf(ring_d - 14.0) < 2.2:
+					c = c.lerp(Color("744f2d"), 0.36)
+				elif ring_d < 14.0:
+					c = c.lerp(Color("94744c"), 0.10)
+			elif style == "neat":
+				# Clean ruled stationery lines + crimson left margin
+				if y > 16 and y < h - 8 and y % 12 == 0:
+					c = c.lerp(Color("9ca8b0"), 0.32)
+				if x == 16:
+					c = c.lerp(Color("b64942"), 0.45)
+			elif style == "ledger":
+				# Hardcover leather binding strip on left + double crimson header rule
+				if x < 10:
+					c = Color("4b1e1a") if x > 2 else Color("2b110f")
+					if x == 6 and (y % 18 == 8 or y % 18 == 9):
+						c = Color("c29a50")
+				else:
+					if y == 16 or y == 19:
+						c = Color("9c2e28")
+					elif y > 22 and y < h - 8 and y % 12 == 0:
+						c = c.lerp(Color("8a8270"), 0.28)
+					if x == 18 and y > 19:
+						c = c.lerp(Color("9c2e28"), 0.38)
+			img.set_pixel(x, y, c)
+	return img

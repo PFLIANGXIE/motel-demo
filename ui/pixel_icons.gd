@@ -421,6 +421,87 @@ static func _draw_item_32(id: String) -> Image:
 			_rect(img, 7, 23, 18, 3, C_AMBER)
 			_rect(img, 9, 24, 14, 2, C_RESIN)
 
+		"note_crumpled":
+			# Wrinkled torn paper scrap with diagonal creases, grime blotches & scribble lines
+			_rect(img, 6, 5, 19, 22, C_PAPER)
+			# Jagged crumpled outline & notched corners
+			_rect(img, 6, 5, 3, 2, Color(0, 0, 0, 0))
+			_rect(img, 23, 5, 2, 3, Color(0, 0, 0, 0))
+			_rect(img, 6, 24, 2, 3, Color(0, 0, 0, 0))
+			_rect(img, 22, 25, 3, 2, Color(0, 0, 0, 0))
+			_px(img, 14, 5, Color(0, 0, 0, 0))
+			_px(img, 6, 15, Color(0, 0, 0, 0))
+			_px(img, 24, 18, Color(0, 0, 0, 0))
+			# Diagonal crumple light/shadow folds
+			_line(img, 9, 6, 23, 19, C_SEPIA, 0)
+			_line(img, 9, 7, 22, 20, C_CREAM, 0)
+			_line(img, 7, 20, 21, 9, C_SEPIA, 0)
+			# Oil/grime stains
+			_disc(img, 20, 22, 3.2, 2.6, C_RUST)
+			_disc(img, 19, 21, 1.8, 1.5, C_RESIN)
+			_disc(img, 10, 9, 2.0, 1.6, C_BRASS)
+			# Slanted rough handwritten lines
+			_line(img, 9, 12, 18, 11, C_DARK, 0)
+			_line(img, 8, 15, 21, 14, C_DARK, 0)
+			_line(img, 9, 18, 17, 18, C_DARK, 0)
+			_line(img, 10, 21, 16, 20, C_DARK, 0)
+
+		"note_stained":
+			# Folded yellowed paper sheet with cross crease, damp stain & faint red mark
+			_rect(img, 6, 4, 20, 24, C_PAPER)
+			_rect(img, 7, 5, 18, 22, C_PAPER)
+			_rect(img, 22, 4, 4, 4, Color(0, 0, 0, 0))
+			# Dog-eared top-right corner
+			_line(img, 21, 4, 25, 8, C_SEPIA, 0)
+			_rect(img, 21, 5, 2, 3, C_CREAM)
+			_px(img, 23, 7, C_CREAM)
+			# Cross-fold shadow + highlight
+			_rect(img, 15, 5, 1, 22, C_SEPIA)
+			_rect(img, 16, 5, 1, 22, C_CREAM)
+			_rect(img, 7, 15, 18, 1, C_SEPIA)
+			_rect(img, 7, 16, 18, 1, C_CREAM)
+			# Damp tea/water stain in corner
+			_disc(img, 9, 24, 3.0, 2.5, C_BRASS)
+			_disc(img, 9, 24, 1.6, 1.4, C_SEPIA)
+			# Ink text rows + small faded red stamp
+			for ry in [8, 11, 13, 18, 21]:
+				_rect(img, 9, ry, 13 if ry != 21 else 8, 1, C_DARK)
+			_disc(img, 21, 23, 2.0, 2.0, C_RED)
+			_px(img, 21, 23, C_PAPER)
+
+		"note_neat":
+			# Crisp well-preserved cream ruled letter sheet with tidy lines
+			_rect(img, 6, 4, 20, 24, C_CREAM)
+			_rect(img, 7, 5, 18, 22, C_CREAM)
+			# Subtle horizontal ruled lines & crimson left margin
+			for ry in [9, 13, 17, 21, 25]:
+				_rect(img, 7, ry, 18, 1, C_PAPER)
+			_rect(img, 9, 5, 1, 22, C_REDHI)
+			# Tidy crisp ink lines
+			_rect(img, 11, 7, 10, 1, C_DARK)
+			_rect(img, 11, 11, 12, 1, C_DARK)
+			_rect(img, 11, 15, 11, 1, C_DARK)
+			_rect(img, 11, 19, 12, 1, C_DARK)
+			_rect(img, 11, 23, 7, 1, C_DARK)
+
+		"note_ledger":
+			# Thick burgundy hardcover ledger open/bound with cream pages & brass corner
+			_rect(img, 5, 4, 22, 24, C_REDDK)
+			_rect(img, 6, 5, 4, 22, C_LEATH)
+			_rect(img, 10, 5, 16, 22, C_CREAM)
+			# Spine rivets
+			for sy in [8, 16, 23]:
+				_px(img, 7, sy, C_GOLD)
+			# Double red ledger header & column divider
+			_rect(img, 11, 8, 14, 1, C_RED)
+			_rect(img, 11, 10, 14, 1, C_RED)
+			_rect(img, 16, 11, 1, 15, C_SEPIA)
+			for ry in [13, 16, 19, 22]:
+				_rect(img, 12, ry, 3, 1, C_DARK)
+				_rect(img, 18, ry, 6, 1, C_DARK)
+			# Red ribbon bookmark poking bottom
+			_rect(img, 14, 26, 2, 4, C_REDHI)
+
 		"tram":
 			# 32x32 side-view mine-rail tram car for travel transition
 			_line(img, 11, 6, 16, 10, C_STEEL, 0)

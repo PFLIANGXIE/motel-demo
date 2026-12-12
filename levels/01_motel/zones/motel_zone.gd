@@ -53,15 +53,24 @@ func door(id: String, p: Vector3, along: Vector3, swing: float, label: String, s
 	bind(d, id, p + Vector3.UP * 1.26)
 	return d
 
-func doc(id: String, p: Vector3, title: String, place: String, body: String, style := "paper", look_prompt := "") -> DocumentProp:
+func doc(id: String, p: Vector3, title: String, place: String, body: String, style := "paper", look_prompt := "", paper_style := "") -> DocumentProp:
 	var note := DocumentProp.new()
 	note.doc_id = id
 	note.fixed_fixture = style == "fixture"
 	note.doc_title = title
 	note.doc_meta = place
 	note.doc_body = body
+	var resolved_paper := paper_style
+	if resolved_paper == "":
+		match style:
+			"ledger": resolved_paper = "ledger"
+			"folder": resolved_paper = "neat"
+			"fixture": resolved_paper = "neat"
+			"crumpled": resolved_paper = "crumpled"
+			_: resolved_paper = "stained"
+	note.paper_style = resolved_paper
 	if state.documents.has(id):
-		state.collect_document(id, title, note.doc_meta, body)
+		state.collect_document(id, title, note.doc_meta, body, resolved_paper)
 	if look_prompt != "":
 		note.prompt_text = look_prompt
 	else:
@@ -69,11 +78,12 @@ func doc(id: String, p: Vector3, title: String, place: String, body: String, sty
 			"ledger": note.prompt_text = "翻开硬皮本"
 			"folder": note.prompt_text = "翻看牛皮纸夹"
 			"fixture": note.prompt_text = "凑近细看"
-			_: note.prompt_text = "看桌上的纸页"
+			_: note.prompt_text = "看桌上的纸条"
 	bind(note, "doc_" + id, p)
 	match style:
 		"ledger": PropsKit.ledger_book(w, note)
-		"paper": PropsKit.note(w, note)
+		"paper": PropsKit.note(w, note, resolved_paper)
+		"crumpled": PropsKit.note(w, note, "crumpled")
 		"folder": PropsKit.note(w, note, true)
 	return note
 
@@ -160,7 +170,7 @@ func cache(id: String, p: Vector3, label: String, lid: Node3D, contents: Array) 
 	var d := LockedDoor.new()
 	d.required_item = "bolt_cutters"
 	d.prompt_text = label
-	d.locked_hint = "箱扣缠着生锈的粗铁链，徒手扯不开。"
+	d.locked_hint = "铁链锁着。"
 	d.unlock_toast = "锈链应声剪断了。"
 	d.configure_body(null, lid)
 	bind(d, id, p)

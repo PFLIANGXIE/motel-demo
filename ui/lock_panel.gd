@@ -106,9 +106,9 @@ func press(key: String) -> void:
 				digits = ""
 				PixelMotion.shake(self)
 				game.audio.sound("switch", -12, 0.5)
-				_refresh("锁舌没有动。请重新输入。")
+				_refresh("打不开。")
 				return
-			_refresh("还有空位。")
+			_refresh("位数不够。")
 			return
 		_:
 			if digits.length() < 4:

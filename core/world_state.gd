@@ -70,16 +70,49 @@ func unlock_station(station_id: String) -> void:
 		tram_stations.append(station_id)
 		state_changed.emit()
 
-func collect_document(doc_id: String, title: String, meta: String, body: String) -> void:
+const PAPER_APPEARANCE := {
+	"crumpled": "揉得发皱、边角毛糙的旧纸条，上面沾着深浅不一的暗褐污渍与潦草字迹。",
+	"stained": "折过几道的泛黄旧纸页，边缘晕着潮气与水渍，字迹略显洇散。",
+	"neat": "保存得相当整洁的平整纸页，折痕规整，字迹清晰可辨。",
+	"ledger": "从硬皮登记簿上抄记下来的厚纸页，红栏工整，墨迹沉实。",
+}
+
+func collect_document(doc_id: String, title: String, meta: String, body: String, paper_style := "stained") -> void:
+	var prev_style := str(document_records.get(doc_id, {}).get("paper_style", ""))
+	var resolved_style := paper_style if paper_style != "" else (prev_style if prev_style != "" else "stained")
 	document_records[doc_id] = {
 		"id": doc_id,
 		"title": title,
 		"meta": meta,
 		"body": body,
+		"paper_style": resolved_style,
 	}
+	_sync_note_item(doc_id)
 	if not documents.has(doc_id):
 		documents.append(doc_id)
 		state_changed.emit()
+
+func _sync_note_item(doc_id: String) -> void:
+	var rec: Dictionary = document_records.get(doc_id, {})
+	if rec.is_empty():
+		return
+	var pstyle := str(rec.get("paper_style", "stained"))
+	if not PAPER_APPEARANCE.has(pstyle):
+		pstyle = "stained"
+	var body_str := str(rec.get("body", "")).strip_edges().replace("\n\n", " ").replace("\n", " ")
+	var snippet := body_str.left(34) + ("……" if body_str.length() > 34 else "")
+	var nid := InventorySystem.note_item_id(doc_id)
+	inventory.register_item(nid, {
+		"name": str(rec.get("title", doc_id)),
+		"tab": "notes",
+		"icon": "note_" + pstyle,
+		"doc_id": doc_id,
+		"paper_style": pstyle,
+		"source": str(rec.get("meta", "")),
+		"desc": str(PAPER_APPEARANCE[pstyle]) + "\n\n「" + snippet + "」",
+	})
+	if not inventory.has_item(nid):
+		inventory.add_item(nid)
 
 func get_document(doc_id: String) -> Dictionary:
 	return document_records.get(doc_id, {})
@@ -175,7 +208,25 @@ func apply_save_dict(data: Dictionary) -> void:
 		for d in documents:
 			read_documents[d] = true
 	torch_charge = clampf(float(data.get("torch_charge", 100.0)), 0.0, 100.0)
+	# Register paper-note definitions BEFORE inventory.deserialize so hotbar/tab_grids keep note items!
+	for d in documents:
+		var rec: Dictionary = document_records.get(d, {})
+		if not rec.is_empty():
+			var pstyle := str(rec.get("paper_style", "stained"))
+			if not PAPER_APPEARANCE.has(pstyle):
+				pstyle = "stained"
+			inventory.register_item(InventorySystem.note_item_id(d), {
+				"name": str(rec.get("title", d)),
+				"tab": "notes",
+				"icon": "note_" + pstyle,
+				"doc_id": d,
+				"paper_style": pstyle,
+				"source": str(rec.get("meta", "")),
+				"desc": str(PAPER_APPEARANCE[pstyle]) + "\n\n" + str(rec.get("body", "")),
+			})
 	inventory.deserialize(data.get("inventory", []))
+	for d in documents:
+		_sync_note_item(d)
 	# Retain the original portal and item ids for existing stage A journeys.
 	if not flags.get("motel_expanded", false):
 		flags["motel_expanded"] = true

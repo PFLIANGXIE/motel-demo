@@ -4,7 +4,7 @@ class_name PropsKit
 
 # ---------------------------------------------------------------- lighting fixtures
 
-static func wall_globe_sconce(w: BaseLevel, pos: Vector3, normal_dir: Vector3, color := Color("fff0d4"), energy := 1.45, reach := 6.0) -> OmniLight3D:
+static func wall_globe_sconce(w: BaseLevel, pos: Vector3, normal_dir: Vector3, color := Color("fff0d4"), energy := 1.45, reach := 4.4) -> OmniLight3D:
 	var n := normal_dir.normalized()
 	var root := Node3D.new()
 	root.position = pos
@@ -38,7 +38,7 @@ static func ceiling_pendant_cone(w: BaseLevel, pos: Vector3, light_col := Color(
 	w.oval(Vector3(pos.x, pos.y - 0.01, pos.z), Vector3(0.10, 0.13, 0.10), "warm", null, 12)
 	return w.spot_light(Vector3(pos.x, pos.y - 0.04, pos.z), Vector3(pos.x, pos.y - 3.4, pos.z), light_col, energy, reach, 58.0, shadows)
 
-static func desk_lamp(w: BaseLevel, pos: Vector3, light_col := Color("ffc87a"), energy := 1.45) -> OmniLight3D:
+static func desk_lamp(w: BaseLevel, pos: Vector3, light_col := Color("ffc87a"), energy := 1.55) -> OmniLight3D:
 	# Weighted stepped brass base
 	w.cylinder(pos + Vector3(0, 0.016, 0), 0.115, 0.032, "brass", null, 14)
 	w.cone(pos + Vector3(0, 0.042, 0), 0.095, 0.042, 0.030, "gilded", null, 14)
@@ -51,7 +51,7 @@ static func desk_lamp(w: BaseLevel, pos: Vector3, light_col := Color("ffc87a"), 
 	w.cone(pos + Vector3(0.03, 0.39, 0), 0.165, 0.072, 0.13, "enamel_green", null, 16)
 	w.torus(pos + Vector3(0.03, 0.325, 0), 0.155, 0.17, "gilded")
 	w.oval(pos + Vector3(0.03, 0.33, 0), Vector3(0.075, 0.085, 0.075), "warm", null, 10)
-	return w.light(pos + Vector3(0.04, 0.31, 0), light_col, energy, 4.6)
+	return w.light(pos + Vector3(0.04, 0.29, 0), light_col, energy, 3.6)
 
 # ---------------------------------------------------------------- reception & room furniture
 
@@ -266,6 +266,7 @@ static func washer_unit(w: BaseLevel, pos: Vector3, yaw := 0.0, amber_leak := fa
 		w.tube(Vector3(-0.08, 0.24, 0.45), Vector3(-0.10, 0.05, 0.50), 0.025, 0.014, "black_amber", root, 6)
 	w.collision(pos + Vector3.UP * 0.60, Vector3(0.94, 1.20, 0.90), Vector3(0.0, yaw, 0.0))
 	var rotor := mount(root, Vector3(0, 0.50, 0.442))
+	rotor.set_meta("dynamic", true)
 	for i in 3:
 		var a := i*TAU/3.0
 		w.rod(Vector3(cos(a), sin(a), 0)*0.165, Vector3(cos(a+0.15), sin(a+0.15), 0)*0.225, 0.02, "steel", rotor)
@@ -323,11 +324,13 @@ static func breaker_cabinet(w: BaseLevel, pos: Vector3, rot_y := 0.0) -> MeshIns
 	# Heavy right-side knife-switch lever handle
 	w.tube(Vector3(0.45, -0.05, 0.14), Vector3(0.56, -0.05, 0.14), 0.024, 0.024, "chrome", r, 8)
 	var lever := mount(r, Vector3(0.56, -0.05, 0.14))
+	lever.set_meta("dynamic", true)
 	w.tube(Vector3.ZERO, Vector3(0, 0.29, 0.06), 0.020, 0.020, "chrome", lever, 8)
 	w.cylinder(Vector3(0, 0.32, 0.07), 0.032, 0.12, "red", lever, 10)
 	# Top warning light housing & lens (returned so Mechanism can swap material!)
 	w.box(Vector3(0, 0.44, 0.27), Vector3(0.32, 0.18, 0.06), "coal", false, r)
 	var indicator := w.box(Vector3(0, 0.44, 0.295), Vector3(0.24, 0.11, 0.04), "neon_red", false, r)
+	indicator.set_meta("dynamic", true)
 	indicator.set_meta("lever", lever)
 	return indicator
 
@@ -560,6 +563,7 @@ static func cassette_recorder_prop(w: BaseLevel, parent: Node3D) -> void:
 	w.box(Vector3(-0.04, 0.086, -0.02), Vector3(0.18, 0.010, 0.11), "steel", false, parent)
 	for rx: float in [-0.085, 0.005]:
 		var spindle := mount(parent, Vector3(rx, 0.092, -0.02))
+		spindle.set_meta("dynamic", true)
 		w.cylinder(Vector3.ZERO, 0.028, 0.012, "neon_amber", spindle, 10)
 		w.cylinder(Vector3.UP*0.004, 0.010, 0.014, "coal", spindle, 8)
 		w.box(Vector3(0.016, 0.007, 0), Vector3(0.018, 0.004, 0.01), "coal", false, spindle)
@@ -601,11 +605,26 @@ static func plate(w: BaseLevel, pos: Vector3, yaw: float, text: String, width :=
 		w.oval(Vector3(side*(width*0.5-0.055), 0, 0.04), Vector3.ONE*0.027, "gilded", r)
 	lettering(r, Vector3(0, 0, 0.04), text, minf(0.016, (width-0.16)/PixelTheme.font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x))
 
-static func note(w: BaseLevel, r: Node3D, folder := false) -> void:
+static func note(w: BaseLevel, r: Node3D, style_or_folder: Variant = "stained") -> void:
+	var pstyle: String = "neat" if (style_or_folder is bool and style_or_folder) else (str(style_or_folder) if style_or_folder is String else "stained")
+	var folder: bool = (style_or_folder is bool and style_or_folder)
+	if pstyle == "crumpled":
+		# Wrinkled multi-facet paper scrap with tilted folds & dark grime stain
+		var a := w.box(Vector3(-0.04, 0.011, 0.01), Vector3(0.18, 0.008, 0.25), "paper", false, r)
+		a.rotation = Vector3(0.05, 0.14, 0.08)
+		var b := w.box(Vector3(0.05, 0.013, -0.01), Vector3(0.17, 0.008, 0.24), "cream", false, r)
+		b.rotation = Vector3(-0.04, -0.10, -0.07)
+		for i in 4:
+			var ln := w.box(Vector3(-0.01, 0.020, -0.07 + 0.036 * i), Vector3(0.14 if i % 2 == 0 else 0.09, 0.002, 0.008), "coal", false, r)
+			ln.rotation.y = 0.09 * (1.0 if i % 2 == 0 else -1.0)
+		w.cylinder(Vector3(0.05, 0.019, 0.07), 0.042, 0.003, "amber_crust", r, 10)
+		return
 	w.box(Vector3(0, 0.009, 0), Vector3(0.31, 0.018, 0.385), "oxide" if folder else "cream", false, r)
-	w.box(Vector3(0, 0.021, 0), Vector3(0.28, 0.007, 0.35), "paper", false, r)
+	w.box(Vector3(0, 0.021, 0), Vector3(0.28, 0.007, 0.35), "porcelain" if pstyle == "neat" and not folder else "paper", false, r)
 	for i in 6:
 		w.box(Vector3(-0.02, 0.026, -0.10+0.028*i), Vector3(0.17 if i%3 else 0.11, 0.002, 0.008), "trim", false, r)
+	if pstyle == "stained":
+		w.cylinder(Vector3(-0.06, 0.026, 0.09), 0.046, 0.003, "amber_crust", r, 10)
 	w.cylinder(Vector3(0.06, 0.027, 0.10), 0.039, 0.004, "red", r, 10)
 	w.torus(Vector3(0.06, 0.03, 0.10), 0.024, 0.028, "cream", r)
 
@@ -688,6 +707,7 @@ static func safe(w: BaseLevel, p: Vector3) -> Node3D:
 	w.box(Vector3(0, 0.85, 0.06), Vector3(1.04, 0.06, 0.70), "gilded", false, r)
 	w.collision(p+Vector3(0, 0.84, -0.11), Vector3(1.28, 1.68, 0.67))
 	var leaf := mount(w, p+Vector3(-0.50, 0.84, 0.46))
+	leaf.set_meta("dynamic", true)
 	w.box(Vector3(0.5, 0, 0), Vector3(1.0, 1.28, 0.12), "coal", false, leaf)
 	w.box(Vector3(0.5, 0, 0.07), Vector3(0.92, 1.20, 0.024), "brass", false, leaf)
 	w.box(Vector3(0.5, 0, 0.09), Vector3(0.89, 1.17, 0.022), "enamel_green", false, leaf)
@@ -713,6 +733,7 @@ static func crate(w: BaseLevel, p: Vector3, chained := false) -> Node3D:
 	w.box(Vector3(0, 0.49, 0), Vector3(1.15, 0.04, 0.76), "dark_carpet", false, r)
 	w.collision(p+Vector3.UP*0.26, Vector3(1.22, 0.52, 0.82))
 	var hinge := mount(r, Vector3(0, 0.675, -0.42))
+	hinge.set_meta("dynamic", true)
 	hinge.set_meta("motion", "lid")
 	var lid := mount(hinge, Vector3.BACK*0.42)
 	for i in 5:
@@ -787,6 +808,7 @@ static func valve(w: BaseLevel, p: Vector3, yaw: float, stamp: String) -> Node3D
 	w.cylinder(Vector3(0, 0.65, 0.22), 0.20, 0.095, "coal", r).rotation.x = PI/2
 	w.cylinder(Vector3(0, 0.65, 0.275), 0.171, 0.024, "porcelain", r).rotation.x = PI/2
 	var wheel := mount(r, Vector3(0, 0, 0.42))
+	wheel.set_meta("dynamic", true)
 	w.torus(Vector3.ZERO, 0.28, 0.333, "red", wheel, Vector3(PI/2, 0, 0))
 	for i in 6:
 		var a := i*PI/3
@@ -795,6 +817,7 @@ static func valve(w: BaseLevel, p: Vector3, yaw: float, stamp: String) -> Node3D
 	w.oval(Vector3(0, 0.305, 0.03), Vector3.ONE*0.075, "porcelain", wheel)
 	lettering(r, Vector3(0, -0.48, 0.25), stamp, 0.016)
 	var needle := mount(r, Vector3(0, 0.65, 0.296))
+	needle.set_meta("dynamic", true)
 	w.rod(Vector3.ZERO, Vector3(0.12, 0.08, 0), 0.023, "red", needle)
 	wheel.set_meta("needle", needle)
 	return wheel
@@ -842,6 +865,7 @@ static func broken_skylight(w: BaseLevel, frame: Node3D) -> void:
 
 static func louvre(w: BaseLevel, p: Vector3) -> Node3D:
 	var r := mount(w, p, PI)
+	r.set_meta("dynamic", true)
 	w.box(Vector3.ZERO, Vector3(1.14, 0.68, 0.045), "coal", false, r)
 	for i in 6:
 		w.box(Vector3(0, -0.25+0.1*i, 0.04), Vector3(0.94, 0.044, 0.13), "steel", false, r).rotation.x = 0.48
@@ -852,6 +876,7 @@ static func louvre(w: BaseLevel, p: Vector3) -> Node3D:
 
 static func amber_seal(w: BaseLevel, p: Vector3) -> Node3D:
 	var r := mount(w, p, -PI/2)
+	r.set_meta("dynamic", true)
 	r.set_meta("motion", "melt")
 	# Heavy tar in the frame, with a signed notice spanning the door seam.
 	for x: float in [-0.71, 0.71]:
@@ -876,6 +901,7 @@ static func amber_seal(w: BaseLevel, p: Vector3) -> Node3D:
 
 static func chain_gate(w: BaseLevel, p: Vector3) -> Node3D:
 	var hinge := mount(w, p-Vector3.BACK*0.69, -PI/2)
+	hinge.set_meta("dynamic", true)
 	hinge.set_meta("motion", "grate")
 	var r := mount(hinge, Vector3.RIGHT*0.69)
 	for i in 9:
@@ -906,6 +932,7 @@ static func crossing(w: BaseLevel, p: Vector3) -> MeshInstance3D:
 		w.rod(Vector3(-1.76+i*0.44, 3.22, 0), Vector3(-1.32+i*0.44, 3.66, 0), 0.05, "steel", r)
 	plate(w, p+Vector3(0, 3.46, 0.14), 0, "47   /   GATE-01", 2.35)
 	var arm := mount(r, Vector3(-1.65, 1.05, 0.24))
+	arm.set_meta("dynamic", true)
 	r = mount(arm, Vector3(1.65, -1.05, 0))
 	w.box(Vector3(0, 1.05, 0), Vector3(3.35, 0.20, 0.11), "bone", false, r)
 	for i in 7:
@@ -915,12 +942,14 @@ static func crossing(w: BaseLevel, p: Vector3) -> MeshInstance3D:
 	w.box(Vector3(0, 1.18, 0.21), Vector3(0.022, 0.09, 0.018), "coal", false, r)
 	w.collision(p+Vector3.UP, Vector3(3.55, 2.0, 0.22))
 	var signal_lamp := w.box(Vector3(0, 1.42, 0.18), Vector3(0.38, 0.082, 0.04), "neon_red", false, r)
+	signal_lamp.set_meta("dynamic", true)
 	signal_lamp.set_meta("arm", arm)
 	return signal_lamp
 
 static func sliding_bolt(w: BaseLevel, leaf: StaticBody3D, normal: Vector3) -> Node3D:
 	var side := signf(leaf.global_basis.z.dot(normal))
 	var bar := mount(leaf, Vector3(1.28, 1.34, side*0.081))
+	bar.set_meta("dynamic", true)
 	w.rod(Vector3(-0.22, 0, 0), Vector3(0.22, 0, 0), 0.041, "chrome", bar)
 	w.rod(Vector3(-0.16, 0, 0), Vector3(-0.16, 0.12, 0.055*side), 0.034, "brass", bar)
 	for x: float in [1.19, 1.35]:

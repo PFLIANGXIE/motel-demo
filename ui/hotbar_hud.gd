@@ -406,7 +406,7 @@ func _refresh_hotbar() -> void:
 			elif game.held_item == id:
 				is_active = true
 		var is_flash := (i == flash_slot and flash_time > 0.0)
-		var kind := "slot_on" if (is_active or is_flash) else "slot"
+		var kind := "slot_on_glass" if (is_active or is_flash) else "slot_glass"
 		slot_panels[i].add_theme_stylebox_override("panel", PixelTheme.frame(kind, Vector2(2, 2)))
 		if id == "":
 			slot_icons[i].visible = false
@@ -441,6 +441,11 @@ func _debug_info(target: Node) -> String:
 			line += " [item:%s]" % str(target.required_item)
 		if "required_flag" in target and str(target.required_flag) != "":
 			line += " [flag:%s]" % str(target.required_flag)
+		if target is LockedDoor and target.bolt_side != Vector3.ZERO:
+			line += " [bolt]"
+	if game.levels.current_level != null and game.levels.current_level.has_method("active_light_counts"):
+		var lc: Dictionary = game.levels.current_level.active_light_counts()
+		line += "  |  L:%d/%d" % [int(lc.get("omnis", 0)), int(lc.get("total_omnis", 0))]
 	return line
 
 func update_hud(delta: float) -> void:
@@ -530,7 +535,7 @@ func update_hud(delta: float) -> void:
 	# 6. Flashlight status + 6-bar battery gauge
 	var lamp_on: bool = game.player.lamp_on
 	var charge: float = game.state.torch_charge
-	torch_panel.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on" if lamp_on else "slot", Vector2(4, 3)))
+	torch_panel.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on_glass" if lamp_on else "slot_glass", Vector2(4, 3)))
 	torch_icon.texture = PixelIcons.get_icon("torch_on" if lamp_on else "torch_off")
 	torch_pct_lbl.text = "F"
 	torch_pct_lbl.add_theme_color_override("font_color", PixelTheme.AMBER_HI if lamp_on else PixelTheme.SOFT)

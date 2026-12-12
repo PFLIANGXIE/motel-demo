@@ -1,7 +1,15 @@
 extends Control
 class_name BackpackMenu
-## Categorised 5-tab survival-horror backpack with pixel icon grid, front/back
-## inspection, item combination, and 5-slot quickbar binding.
+## Semi-transparent smoked-glass 6-tab survival-horror backpack with crisp 32x32
+## pixel icon grid, full drag-and-drop rearrangement + hotbar binding, front/back
+## inspection, tactile paper-note opening, and item combination.
+
+const PAPER_TAG := {
+	"crumpled": "褶皱沾污",
+	"stained": "泛黄折痕",
+	"neat": "保存整洁",
+	"ledger": "硬皮登记",
+}
 
 var game
 var ui
@@ -18,6 +26,12 @@ func build(owner_game, owner_ui) -> Control:
 	game = owner_game
 	ui = owner_ui
 	first_focus = null
+	if game.pending_bag_tab != "" and InventorySystem.TABS.has(game.pending_bag_tab):
+		active_tab = game.pending_bag_tab
+		game.pending_bag_tab = ""
+	if game.pending_bag_item != "":
+		selected_id = game.pending_bag_item
+		game.pending_bag_item = ""
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
@@ -31,6 +45,7 @@ func _render() -> void:
 	first_focus = null
 
 	var inv: InventorySystem = game.state.inventory
+	var grid_slots := inv.grid_slots_for(active_tab)
 	var tab_items := inv.items_in_tab(active_tab)
 	if not tab_items.has(selected_id):
 		selected_id = tab_items[0] if not tab_items.is_empty() else ""
@@ -38,9 +53,9 @@ func _render() -> void:
 	if combine_source != "" and not inv.has_item(combine_source):
 		combine_source = ""
 
-	# Dithered dark vignette backdrop
+	# Soft translucent dim so the live 3D room gently shows behind the backpack
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.02, 0.025, 0.68)
+	shade.color = Color(0.015, 0.016, 0.02, 0.30)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
@@ -49,8 +64,8 @@ func _render() -> void:
 	add_child(center)
 
 	var frame := PanelContainer.new()
-	frame.custom_minimum_size = Vector2(560, 326)
-	frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel", Vector2(10, 8)))
+	frame.custom_minimum_size = Vector2(564, 328)
+	frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel_glass", Vector2(10, 8)))
 	center.add_child(frame)
 
 	var root_col := VBoxContainer.new()
@@ -63,14 +78,15 @@ func _render() -> void:
 	root_col.add_child(top)
 
 	var dev: bool = game.is_dev_mode()
-	var btn_bag := _mk_btn("携行箱 [I]" if dev else "携行箱", func(): pass, "tab", true, Vector2(8, 3))
+	var btn_bag := _mk_btn("携行箱 [I]" if dev else "携行箱", func(): pass, "tab_glass", true, Vector2(8, 3))
 	top.add_child(btn_bag)
 	var unread: int = game.state.unread_document_count()
-	var doc_title := ("现场档案 [J]" if dev else "档案记录") + ((" (%d新)" % unread) if unread > 0 else "")
+	var doc_title := ("纸条档案 [J]" if dev else "纸条总览") + ((" (%d新)" % unread) if unread > 0 else "")
 	var btn_doc := _mk_btn(doc_title, func():
 		ui.play_ui_sfx("click")
+		game.doc_sheet_only = false
 		game.set_mode("document")
-	, "tab", false, Vector2(8, 3))
+	, "tab_glass", false, Vector2(8, 3))
 	top.add_child(btn_doc)
 
 	var spacer := Control.new()
@@ -78,19 +94,19 @@ func _render() -> void:
 	top.add_child(spacer)
 
 	var ev_cnt: int = inv.count_truth_evidence()
-	var stat_txt := ("证物 %d/3  |  电量 %d%%" % [ev_cnt, int(round(game.state.torch_charge))]) if dev else ("手电电量 %d%%" % int(round(game.state.torch_charge)))
+	var stat_txt := ("证物 %d/3  |  电量 %d%%" % [ev_cnt, int(round(game.state.torch_charge))]) if dev else ("电量 %d%%" % int(round(game.state.torch_charge)))
 	var stat := PixelTheme.lbl(stat_txt, 12, PixelTheme.AMBER)
 	top.add_child(stat)
 
 	var btn_close := _mk_btn("返回 [Esc]" if dev else "返回", func():
 		ui.play_ui_sfx("click")
 		game.set_mode("play")
-	, "button", false, Vector2(6, 2))
+	, "button_glass", false, Vector2(6, 2))
 	top.add_child(btn_close)
 
 	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
 
-	# ---- 5 Category Tabs ----
+	# ---- 6 Category Tabs (工具 / 解谜 / 钥匙 / 纸条 / 补给 / 证物) ----
 	var tabs_row := HBoxContainer.new()
 	tabs_row.add_theme_constant_override("separation", 4)
 	root_col.add_child(tabs_row)
@@ -104,7 +120,7 @@ func _render() -> void:
 			active_tab = tab_id
 			showing_back = false
 			_render()
-		, "tab", is_on, Vector2(7, 3))
+		, "tab_glass", is_on, Vector2(5, 3))
 		tb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tabs_row.add_child(tb)
 
@@ -112,31 +128,31 @@ func _render() -> void:
 	if combine_source != "":
 		var src_name := inv.display_name(combine_source)
 		var banner := PanelContainer.new()
-		banner.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on", Vector2(6, 2)))
+		banner.add_theme_stylebox_override("panel", PixelTheme.frame("slot_on_glass", Vector2(6, 2)))
 		var b_row := HBoxContainer.new()
 		b_row.add_theme_constant_override("separation", 8)
 		banner.add_child(b_row)
-		b_row.add_child(PixelTheme.lbl("组合模式：请选择要与「%s」拼合的物品" % src_name, 12, PixelTheme.AMBER_HI))
+		b_row.add_child(PixelTheme.lbl("组合模式：选择要与「%s」拼合的物品（或直接拖拽重叠）" % src_name, 12, PixelTheme.AMBER_HI))
 		var b_sp := Control.new()
 		b_sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b_row.add_child(b_sp)
-		b_row.add_child(_mk_btn("取消 [Esc]", func():
+		b_row.add_child(_mk_btn("取消", func():
 			combine_source = ""
 			ui.play_ui_sfx("tick")
 			_render()
-		, "button", false, Vector2(5, 1)))
+		, "button_glass", false, Vector2(5, 1)))
 		root_col.add_child(banner)
 
-	# ---- Main Split: Left Icon Grid | Right Examine & Actions ----
+	# ---- Main Split: Left Draggable Icon Grid | Right Examine & Actions ----
 	var split := HBoxContainer.new()
 	split.add_theme_constant_override("separation", 8)
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root_col.add_child(split)
 
-	# Left Grid Container
+	# Left Translucent Moss-Glass Grid Container
 	var grid_frame := PanelContainer.new()
 	grid_frame.custom_minimum_size = Vector2(214, 178)
-	grid_frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(6, 6)))
+	grid_frame.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss_glass", Vector2(6, 6)))
 	split.add_child(grid_frame)
 
 	var grid_scroll := ScrollContainer.new()
@@ -151,22 +167,14 @@ func _render() -> void:
 	grid.add_theme_constant_override("v_separation", 4)
 	grid_scroll.add_child(grid)
 
-	var total_slots := maxi(12, ((tab_items.size() + 3) / 4) * 4)
-	for idx in total_slots:
-		if idx < tab_items.size():
-			grid.add_child(_build_item_slot(tab_items[idx]))
-		else:
-			var empty_slot := PanelContainer.new()
-			empty_slot.custom_minimum_size = Vector2(46, 44)
-			empty_slot.add_theme_stylebox_override("panel", PixelTheme.frame("slot", Vector2(2, 2)))
-			empty_slot.modulate.a = 0.55
-			grid.add_child(empty_slot)
+	for idx in grid_slots.size():
+		grid.add_child(_build_grid_slot(idx, grid_slots[idx]))
 
-	# Right Examine & Actions Panel
+	# Right Translucent Examine & Actions Panel
 	var right_frame := PanelContainer.new()
 	right_frame.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right_frame.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_frame.add_theme_stylebox_override("panel", PixelTheme.frame("slot", Vector2(8, 6)))
+	right_frame.add_theme_stylebox_override("panel", PixelTheme.frame("slot_glass", Vector2(8, 6)))
 	split.add_child(right_frame)
 
 	var right_col := VBoxContainer.new()
@@ -176,7 +184,7 @@ func _render() -> void:
 
 	PixelTheme.hrule(root_col, PixelTheme.BRASS_DK, 1)
 
-	# ---- Bottom Live 5-Slot Quickbar Preview (1:1 crisp 32x32 icons!) ----
+	# ---- Bottom Live 5-Slot Draggable Quickbar (accepts ANY item & paper notes!) ----
 	var foot := HBoxContainer.new()
 	foot.add_theme_constant_override("separation", 5)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -184,67 +192,55 @@ func _render() -> void:
 
 	foot.add_child(PixelTheme.lbl("快捷栏：", 12, PixelTheme.SOFT))
 	for s_i in InventorySystem.HOTBAR_SIZE:
-		var hid: String = inv.hotbar[s_i]
-		var slot_btn := Button.new()
-		slot_btn.custom_minimum_size = Vector2(54, 34)
-		var is_sel_bound: bool = (selected_id != "" and hid == selected_id)
-		PixelTheme.style_button(slot_btn, "button", 12, is_sel_bound, Vector2(3, 1))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 2)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		slot_btn.add_child(row)
-		row.add_child(PixelTheme.lbl(str(s_i + 1), 12, PixelTheme.AMBER_HI if is_sel_bound else PixelTheme.DIM))
-		if hid != "":
-			var hdef := inv.get_def(hid)
-			row.add_child(PixelTheme.icon_rect(PixelIcons.get_icon(str(hdef.get("icon", "unknown"))), Vector2(32, 32)))
-		else:
-			row.add_child(PixelTheme.lbl("--", 12, PixelTheme.DIM))
-		slot_btn.pressed.connect(func():
-			if selected_id != "":
-				inv.bind_hotbar(s_i, selected_id)
-				ui.play_ui_sfx("click")
-				game.hud.mark_hotbar_dirty()
-				game.persist()
-				_render()
-		)
-		foot.add_child(slot_btn)
-		if is_sel_bound:
-			PixelMotion.glint(slot_btn)
+		foot.add_child(_build_hotbar_slot(s_i))
 
 	if dev:
-		var hint := PixelTheme.lbl("Q/E 切栏 · 1-5 绑定", 12, PixelTheme.DIM)
+		var hint := PixelTheme.lbl("拖拽换位/绑栏 · 右键解绑", 12, PixelTheme.DIM)
 		foot.add_child(hint)
 
 	if is_instance_valid(first_focus):
 		first_focus.grab_focus()
 
-func _build_item_slot(id: String) -> Button:
+func _build_grid_slot(idx: int, id: String) -> BackpackSlot:
 	var inv: InventorySystem = game.state.inventory
+	var btn := BackpackSlot.new()
+	btn.slot_kind = "grid"
+	btn.tab_id = active_tab
+	btn.slot_index = idx
+	btn.item_id = id
+	btn.on_drop_cb = _handle_slot_drop
+	btn.name = ("item_" + id) if id != "" else ("grid_slot_%d" % idx)
+	btn.custom_minimum_size = Vector2(46, 40)
+	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if id != "" else Control.CURSOR_ARROW
+
+	if id == "":
+		btn.add_theme_stylebox_override("normal", PixelTheme.frame("slot_empty_glass", Vector2(2, 2)))
+		btn.add_theme_stylebox_override("hover", PixelTheme.frame("slot_glass", Vector2(2, 2)))
+		btn.add_theme_stylebox_override("pressed", PixelTheme.frame("slot_glass", Vector2(2, 2)))
+		btn.add_theme_stylebox_override("focus", PixelTheme.frame("slot_glass", Vector2(2, 2)))
+		return btn
+
 	var def := inv.get_def(id)
 	var is_sel: bool = (id == selected_id)
 	var is_src: bool = (id == combine_source)
 	var is_ev: bool = bool(def.get("truth_evidence", false))
 	var spent: bool = inv.is_used(id)
+	var tex := PixelIcons.get_icon(str(def.get("icon", "unknown")), spent)
+	btn.icon_tex = tex
 
-	var btn := Button.new()
-	btn.name = "item_" + id
-	btn.custom_minimum_size = Vector2(46, 44)
-	btn.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var base_kind := "slot_on" if (is_sel or is_src) else ("slot_evidence" if is_ev else "slot")
+	var base_kind := "slot_on_glass" if (is_sel or is_src) else ("slot_evidence_glass" if is_ev else "slot_glass")
 	btn.add_theme_stylebox_override("normal", PixelTheme.frame(base_kind, Vector2(2, 2)))
-	btn.add_theme_stylebox_override("hover", PixelTheme.frame("slot_on" if is_src else "slot_hover", Vector2(2, 2)))
-	btn.add_theme_stylebox_override("pressed", PixelTheme.frame("slot_on", Vector2(2, 2)))
-	btn.add_theme_stylebox_override("focus", PixelTheme.frame("slot_on", Vector2(2, 2)))
+	btn.add_theme_stylebox_override("hover", PixelTheme.frame("slot_on_glass" if is_src else "slot_hover_glass", Vector2(2, 2)))
+	btn.add_theme_stylebox_override("pressed", PixelTheme.frame("slot_on_glass", Vector2(2, 2)))
+	btn.add_theme_stylebox_override("focus", PixelTheme.frame("slot_on_glass", Vector2(2, 2)))
 
 	var inner := Control.new()
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	btn.add_child(inner)
 
-	var ic := PixelTheme.icon_rect(PixelIcons.get_icon(str(def.get("icon", "unknown")), spent), Vector2(32, 32))
+	var ic := PixelTheme.icon_rect(tex, Vector2(32, 32))
 	ic.set_anchors_preset(Control.PRESET_CENTER)
 	ic.offset_left = -16
 	ic.offset_top = -16
@@ -285,17 +281,7 @@ func _build_item_slot(id: String) -> Button:
 				ui.play_ui_sfx("tick")
 				_render()
 				return
-			var src := combine_source
-			combine_source = ""
-			var recipe := inv.find_recipe(src, id)
-			if game.combine_items(src, id):
-				selected_id = str(recipe.result)
-				showing_back = false
-				_render()
-				_merge(src, id)
-			else:
-				_render()
-				PixelMotion.shake(self)
+			_try_combine_pair(combine_source, id)
 		else:
 			ui.play_ui_sfx("tick")
 			selected_id = id
@@ -305,6 +291,116 @@ func _build_item_slot(id: String) -> Button:
 	if is_sel and first_focus == null:
 		first_focus = btn
 	return btn
+
+func _build_hotbar_slot(s_i: int) -> BackpackSlot:
+	var inv: InventorySystem = game.state.inventory
+	var hid: String = inv.hotbar[s_i]
+	var slot_btn := BackpackSlot.new()
+	slot_btn.slot_kind = "hotbar"
+	slot_btn.slot_index = s_i
+	slot_btn.item_id = hid
+	slot_btn.name = "hotbar_slot_%d" % s_i
+	slot_btn.on_drop_cb = _handle_slot_drop
+	slot_btn.on_right_click_cb = _handle_hotbar_right_click
+	slot_btn.custom_minimum_size = Vector2(54, 36)
+	var is_sel_bound: bool = (selected_id != "" and hid == selected_id)
+	PixelTheme.style_button(slot_btn, "button_glass", 12, is_sel_bound, Vector2(3, 1))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 2)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot_btn.add_child(row)
+	row.add_child(PixelTheme.lbl(str(s_i + 1), 12, PixelTheme.AMBER_HI if is_sel_bound else PixelTheme.DIM))
+	if hid != "":
+		var hdef := inv.get_def(hid)
+		var htex := PixelIcons.get_icon(str(hdef.get("icon", "unknown")), inv.is_used(hid))
+		slot_btn.icon_tex = htex
+		row.add_child(PixelTheme.icon_rect(htex, Vector2(32, 32)))
+	else:
+		row.add_child(PixelTheme.lbl("--", 12, PixelTheme.DIM))
+
+	slot_btn.pressed.connect(func():
+		if selected_id != "":
+			inv.bind_hotbar(s_i, selected_id)
+			ui.play_ui_sfx("click")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+	)
+	if is_sel_bound:
+		PixelMotion.glint(slot_btn)
+	return slot_btn
+
+func _handle_slot_drop(data: Dictionary, target: BackpackSlot) -> void:
+	var inv: InventorySystem = game.state.inventory
+	var src_kind := str(data.get("kind", ""))
+	var src_idx := int(data.get("idx", -1))
+	var src_id := str(data.get("id", ""))
+	if src_id == "":
+		return
+
+	if target.slot_kind == "grid":
+		if src_kind == "hotbar":
+			inv.unbind_hotbar_slot(src_idx)
+			ui.play_ui_sfx("tick")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+			return
+		if src_kind == "grid" and str(data.get("tab", "")) == target.tab_id:
+			var res := inv.move_grid_item(target.tab_id, src_idx, target.slot_index)
+			if res == "moved":
+				ui.play_ui_sfx("tick")
+				selected_id = src_id
+				game.persist()
+				_render()
+			elif res.begins_with("combine:"):
+				var dst_id := res.substr(8)
+				_try_combine_pair(src_id, dst_id, target.slot_index)
+	elif target.slot_kind == "hotbar":
+		if src_kind == "grid":
+			inv.bind_hotbar(target.slot_index, src_id)
+			selected_id = src_id
+			ui.play_ui_sfx("click")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+		elif src_kind == "hotbar" and src_idx != target.slot_index:
+			inv.swap_hotbar(src_idx, target.slot_index)
+			ui.play_ui_sfx("tick")
+			game.hud.mark_hotbar_dirty()
+			game.persist()
+			_render()
+
+func _handle_hotbar_right_click(target: BackpackSlot) -> void:
+	var inv: InventorySystem = game.state.inventory
+	inv.unbind_hotbar_slot(target.slot_index)
+	ui.play_ui_sfx("tick")
+	game.hud.mark_hotbar_dirty()
+	game.persist()
+	_render()
+
+func _try_combine_pair(src: String, dst: String, dest_cell := -1) -> void:
+	var inv: InventorySystem = game.state.inventory
+	combine_source = ""
+	var recipe := inv.find_recipe(src, dst)
+	if game.combine_items(src, dst):
+		var res_id := str(recipe.result)
+		if dest_cell >= 0:
+			var tab := inv.tab_of(res_id)
+			var slots := inv.grid_slots_for(tab)
+			var cur := slots.find(res_id)
+			if cur >= 0 and cur != dest_cell and dest_cell < slots.size():
+				inv.move_grid_item(tab, cur, dest_cell)
+		selected_id = res_id
+		showing_back = false
+		_render()
+		_merge(src, dst)
+	else:
+		_render()
+		PixelMotion.shake(self)
 
 func _build_examine_pane(parent: VBoxContainer) -> void:
 	var inv: InventorySystem = game.state.inventory
@@ -320,10 +416,10 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	head.add_theme_constant_override("separation", 8)
 	parent.add_child(head)
 
-	# Exact 2x crisp pixel magnifier box (64x64 from 32x32 native icon inside 72x72 frame!)
+	# Exact 2x crisp pixel magnifier box (64x64 from 32x32 native icon inside 72x72 glass frame!)
 	var stage := PanelContainer.new()
 	stage.custom_minimum_size = Vector2(72, 72)
-	stage.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss", Vector2(4, 4)))
+	stage.add_theme_stylebox_override("panel", PixelTheme.frame("panel_moss_glass", Vector2(4, 4)))
 	var big_ic := PixelTheme.icon_rect(PixelIcons.get_icon(str(def.get("icon", "unknown")), inv.is_used(selected_id)), Vector2(64, 64))
 	stage.add_child(big_ic)
 	detailed_icon = big_ic
@@ -352,6 +448,9 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	var hslot: int = inv.hotbar.find(selected_id)
 	if hslot >= 0:
 		tags += "[快捷栏 %d] " % (hslot + 1)
+	var pstyle := str(def.get("paper_style", ""))
+	if pstyle != "" and PAPER_TAG.has(pstyle):
+		tags += "[%s] " % str(PAPER_TAG[pstyle])
 	if inv.is_used(selected_id):
 		tags += "[已用过] "
 	if dev_m and bool(def.get("truth_evidence", false)):
@@ -386,18 +485,24 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 	actions.add_theme_constant_override("separation", 4)
 	parent.add_child(actions)
 
+	var doc_id := str(def.get("doc_id", ""))
 	var hand_id := str(def.get("hand_id", ""))
-	if hand_id != "":
+	if doc_id != "":
+		actions.add_child(_mk_btn("展开纸张", func():
+			ui.play_ui_sfx("page")
+			game.open_document(doc_id, true)
+		, "button_glass", true, Vector2(7, 3)))
+	elif hand_id != "":
 		var equipped: bool = (game.player.status == hand_id)
 		actions.add_child(_mk_btn("收起工具" if equipped else "手持装备", func():
 			game.equip_hand("empty" if equipped else hand_id, true)
 			game.set_mode("play")
-		, "button", not equipped, Vector2(7, 3)))
+		, "button_glass", not equipped, Vector2(7, 3)))
 	elif str(def.get("use", "")) != "" or selected_id == "flashlight":
 		actions.add_child(_mk_btn("开关手电" if selected_id == "flashlight" else "使用物品", func():
 			game.use_item(selected_id)
 			_render()
-		, "button", true, Vector2(7, 3)))
+		, "button_glass", true, Vector2(7, 3)))
 
 	if back_txt != "":
 		actions.add_child(_mk_btn("看回正面" if showing_back else "检视背面", func():
@@ -407,7 +512,7 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 			else:
 				ui.play_ui_sfx("tick")
 			_render()
-		, "button", showing_back, Vector2(7, 3)))
+		, "button_glass", showing_back, Vector2(7, 3)))
 
 	if active_tab == "puzzle" or _has_recipe(selected_id):
 		var combining_this: bool = (combine_source == selected_id)
@@ -415,7 +520,7 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 			combine_source = "" if combining_this else selected_id
 			ui.play_ui_sfx("click")
 			_render()
-		, "button", combining_this, Vector2(7, 3)))
+		, "button_glass", combining_this, Vector2(7, 3)))
 
 	if hslot >= 0:
 		actions.add_child(_mk_btn("移出快捷栏", func():
@@ -424,7 +529,7 @@ func _build_examine_pane(parent: VBoxContainer) -> void:
 			game.hud.mark_hotbar_dirty()
 			game.persist()
 			_render()
-		, "button", false, Vector2(6, 3)))
+		, "button_glass", false, Vector2(6, 3)))
 
 func _has_recipe(id: String) -> bool:
 	for r in InventorySystem.RECIPES:
@@ -432,7 +537,7 @@ func _has_recipe(id: String) -> bool:
 			return true
 	return false
 
-func _mk_btn(caption: String, fn: Callable, kind := "button", active := false, pad := Vector2(6, 3)) -> Button:
+func _mk_btn(caption: String, fn: Callable, kind := "button_glass", active := false, pad := Vector2(6, 3)) -> Button:
 	var b := Button.new()
 	if caption == "组合":
 		b.name = "combine"
@@ -484,7 +589,6 @@ func handle_key(code: Key) -> bool:
 	return false
 
 func _flip(icon: TextureRect) -> void:
-	# Squeeze around the center of the icon and expose the reverse in two beats.
 	icon.pivot_offset = Vector2(32, 32)
 	icon.flip_h = not showing_back
 	var t := icon.create_tween().set_trans(Tween.TRANS_SINE)

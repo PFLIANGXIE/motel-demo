@@ -19,6 +19,9 @@ var mode := "boot"
 var focused_node: Node = null
 var active_lock: MechanicalLock
 var active_doc_id := ""
+var doc_sheet_only := false
+var pending_bag_tab := ""
+var pending_bag_item := ""
 var has_save := false
 var closing := false
 var save_file := "user://amberfall-v2.json"
@@ -221,9 +224,15 @@ func travel_to_level(level_id: String, spawn_id := "default", toast_msg := "", d
 	if toast_msg != "":
 		hud.toast(toast_msg, 3.6)
 
-func open_document(doc_id: String) -> void:
+func open_document(doc_id: String, sheet_only := false) -> void:
 	active_doc_id = doc_id
+	doc_sheet_only = sheet_only
 	set_mode("document")
+
+func open_inventory_at(tab_id := "", item_id := "") -> void:
+	pending_bag_tab = tab_id
+	pending_bag_item = item_id
+	set_mode("inventory")
 
 # ---------------------------------------------------------------- items / quickbar
 
@@ -244,6 +253,11 @@ func hotbar_select(slot: int) -> void:
 		return
 	inv.selected_slot = slot
 	var def := inv.get_def(id)
+	var doc_id := str(def.get("doc_id", ""))
+	if doc_id != "":
+		hud.flash_hotbar(slot)
+		open_document(doc_id, true)
+		return
 	var hand := str(def.get("hand_id", ""))
 	if hand != "":
 		if player.status == hand:
@@ -269,6 +283,10 @@ func use_item(id: String) -> void:
 	if not inv.has_item(id):
 		return
 	var def := inv.get_def(id)
+	var doc_id := str(def.get("doc_id", ""))
+	if doc_id != "":
+		open_document(doc_id, true)
+		return
 	var hand := str(def.get("hand_id", ""))
 	if id == "flashlight":
 		toggle_torch()
@@ -304,7 +322,7 @@ func examine_item(id: String) -> void:
 	var doc_key := str(def.get("examine_doc", ""))
 	if first and doc_key != "" and not state.documents.has(doc_key):
 		var doc_title := str(def.get("examine_doc_title", "《%s》背面字迹" % inv.display_name(id)))
-		state.collect_document(doc_key, doc_title, str(def.get("source", "")), str(def.get("back", "")))
+		state.collect_document(doc_key, doc_title, str(def.get("source", "")), str(def.get("back", "")), "neat")
 		if is_dev_mode():
 			hud.toast("检视发现新线索 —— 已记入档案 [J]", 2.8)
 	audio.sound("equip", -20, 1.3)
@@ -433,6 +451,7 @@ func _input(event: InputEvent) -> void:
 					set_mode("inventory")
 				KEY_J:
 					active_doc_id = state.documents[-1] if not state.documents.is_empty() else ""
+					doc_sheet_only = false
 					set_mode("document")
 				KEY_ESCAPE:
 					persist()
@@ -444,14 +463,32 @@ func _input(event: InputEvent) -> void:
 				if not hud.inventory_cancel():
 					set_mode("play")
 			elif code == KEY_J:
+				doc_sheet_only = false
 				set_mode("document")
 			elif not hud.handle_inventory_key(code):
 				return
 		"document":
-			if code in [KEY_J, KEY_ESCAPE, KEY_E]:
+			if code in [KEY_ESCAPE, KEY_E]:
 				set_mode("play")
+			elif code == KEY_J:
+				if doc_sheet_only:
+					doc_sheet_only = false
+					set_mode("document")
+				else:
+					set_mode("play")
 			elif code in [KEY_I, KEY_TAB]:
-				set_mode("inventory")
+				if active_doc_id != "":
+					open_inventory_at("notes", InventorySystem.note_item_id(active_doc_id))
+				else:
+					set_mode("inventory")
+			elif code >= KEY_1 and code <= KEY_5:
+				var slot := int(code - KEY_1)
+				var hid: String = state.inventory.hotbar[slot]
+				var hdoc := str(state.inventory.get_def(hid).get("doc_id", "")) if hid != "" else ""
+				if hdoc != "" and hdoc != active_doc_id:
+					open_document(hdoc, true)
+				else:
+					set_mode("play")
 			elif not hud.handle_document_key(code):
 				return
 		"lock":
@@ -521,8 +558,12 @@ func _physics_process(delta: float) -> void:
 	if mode == "boot" or levels.current_level == null:
 		return
 	var cam := get_viewport().get_camera_3d()
-	if cam and levels.current_level.has_method("update_atmosphere"):
-		levels.current_level.update_atmosphere(cam.global_position, delta)
+	if cam:
+		if levels.current_level.has_method("update_active_lights"):
+			var light_focus := cam.global_position + (-cam.global_basis.z * 7.0 if mode in ["title", "confirm"] else Vector3.ZERO)
+			levels.current_level.update_active_lights(light_focus)
+		if levels.current_level.has_method("update_atmosphere"):
+			levels.current_level.update_atmosphere(cam.global_position, delta)
 	if mode != "play":
 		return
 	_update_torch(delta)
