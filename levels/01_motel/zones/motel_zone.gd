@@ -45,6 +45,10 @@ func door(id: String, p: Vector3, along: Vector3, swing: float, label: String, s
 	if bolt != Vector3.ZERO:
 		d.bolt = PropsKit.sliding_bolt(w, leaf, bolt)
 	d.keep_leaf_solid = true
+	d.transit_door = true
+	d.doorway_floor_pos = p
+	d.door_normal = Vector3(-along.z, 0.0, along.x).normalized()
+	d.transit_offset = 1.00
 	d.prompt_text = label
 	d.locked_hint = hint
 	d.unlock_toast = "插销滑开。往后两边都能走了。" if bolt != Vector3.ZERO else "门开了。"

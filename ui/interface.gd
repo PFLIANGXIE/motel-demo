@@ -10,6 +10,9 @@ var play_hud: HotbarHud
 var overlays := Control.new()
 var curtain := ColorRect.new()
 var curtain_motion: Tween
+var door_veil := ColorRect.new()
+var door_veil_mat: ShaderMaterial
+var door_veil_motion: Tween
 var popup: Control = null
 var backpack_view: BackpackMenu = null
 var archive_view: ArchiveReader = null
@@ -48,6 +51,16 @@ func setup(owner_game) -> void:
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	curtain.hide()
+
+	door_veil_mat = ShaderMaterial.new()
+	door_veil_mat.shader = preload("res://shaders/door_iris.gdshader")
+	door_veil_mat.set_shader_parameter("progress", 0.0)
+	door_veil.material = door_veil_mat
+	door_veil.color = Color.WHITE
+	door_veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	door_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	door_veil.hide()
+	root.add_child(door_veil)
 
 func _sync_canvas_size() -> void:
 	var vp := get_viewport().get_visible_rect().size
@@ -408,3 +421,33 @@ func arrive() -> void:
 	curtain_motion = InteractionMotion.motion(curtain)
 	curtain_motion.tween_property(curtain, "modulate:a", 0.0, 0.31)
 	curtain_motion.tween_callback(curtain.hide)
+
+## Rapid radial perimeter-to-center blackout ("屏幕快速周围渐黑") for entering/exiting closed doors.
+func set_door_iris(progress: float) -> void:
+	var p := clampf(progress, 0.0, 1.0)
+	if door_veil_mat:
+		door_veil_mat.set_shader_parameter("progress", p)
+	door_veil.visible = p > 0.001
+	if door_veil.visible:
+		door_veil.move_to_front()
+
+func door_fade_in(duration := 0.22, hold := 0.08) -> void:
+	if door_veil_motion and door_veil_motion.is_valid():
+		door_veil_motion.kill()
+	door_veil.move_to_front()
+	door_veil.show()
+	door_veil_motion = InteractionMotion.motion(door_veil)
+	door_veil_motion.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	door_veil_motion.tween_method(set_door_iris, 0.0, 1.0, duration)
+	if hold > 0.0:
+		door_veil_motion.tween_interval(hold)
+	await door_veil_motion.finished
+
+func door_fade_out(duration := 0.24) -> void:
+	if door_veil_motion and door_veil_motion.is_valid():
+		door_veil_motion.kill()
+	door_veil_motion = InteractionMotion.motion(door_veil)
+	door_veil_motion.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	door_veil_motion.tween_method(set_door_iris, 1.0, 0.0, duration)
+	door_veil_motion.tween_callback(door_veil.hide)
+	await door_veil_motion.finished

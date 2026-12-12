@@ -90,6 +90,21 @@ func _build_south_fog_alley_and_darkroom() -> void:
 		"ext": {"e": "brick"},
 		"ext_casing": "cement",
 	})
+	var dr_pos := Vector3(-4.5, 0.0, 4.30)
+	var dr_leaf := hinged_door(dr_pos - Vector3.BACK * 0.71 + Vector3.UP * 0.02, 1.42, 2.34, Vector3.BACK, "steel", "steel", "brass")
+	var dr_door := LockedDoor.new()
+	dr_door.uid = "door_town_darkroom"
+	dr_door.keep_leaf_solid = true
+	dr_door.transit_door = true
+	dr_door.doorway_floor_pos = dr_pos
+	dr_door.door_normal = Vector3.RIGHT
+	dr_door.transit_offset = 1.00
+	dr_door.prompt_text = "推门进入暗房"
+	dr_door.position = dr_pos + Vector3.UP * 1.26
+	dr_door.configure_body(dr_leaf)
+	add_child(dr_door)
+	dr_door.bind_to(self)
+	dr_door.sync_state(game)
 	shed_roof(-10.7, -4.3, 2.4, 9.3, 3.35, 4.25, "w", "corrugated", 0.35, "rust_iron", true)
 
 	# Blood-red darkroom safelights

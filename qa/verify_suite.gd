@@ -87,7 +87,7 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(inv.items_in_tab("keys").has("room_101_key"), "brass key stored in keys tab")
 	await _use("door_motel_101", Vector3(-8.2, 0.05, -2.45))
 	_check(g.state.is_door_unlocked("door_motel_101") and inv.is_used("room_101_key"), "101 key archived")
-	await _test_hinge()
+	await _test_door_transit()
 	await _read_at("room101_letter", Vector3(-11.4, 0.05, -2.72))
 	await _use("pickup_laundry_token", Vector3(-11.39, 0.05, -2.1))
 	_check(inv.items_in_tab("puzzle").has("laundry_token"), "coin on 101 table")
@@ -251,7 +251,9 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(g.state.inventory.is_used("motel_gate_key"), "GATE-01 key marked used after highway gate")
 	_check(g.find_children("*", "CharacterBody3D", true, false).size() == 1, "no enemies spawned in Chapter 2")
 
-	# 7. Chapter 2 Darkroom: read retouch memo, pick up dry battery & Bolt Cutters
+	# 7. Chapter 2 Darkroom: enter through closed door via iris transit, read retouch memo, pick up battery & Bolt Cutters
+	await _use("door_town_darkroom", Vector3(-3.3, 0.05, 4.30))
+	_check(g.player.global_position.x < -5.0, "Chapter 2 Darkroom door transitions cleanly inside while staying closed")
 	await _focus_and_use(_find_interactable("doc_darkroom_memo"), Vector3(-8.1, 0.05, 4.8))
 	g.set_mode("play")
 	await _frames(2)
@@ -288,9 +290,12 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	await _read_at("attic_tags", Vector3(16.62, 6.4, -2.25))
 	_anomalies(1)
 	await _use("door_motel_204_amber", Vector3(12.51, 3.85, 6.5))
+	await _frames(26)
 	_check(g.state.get_flag("motel_204_melted"), "solvent removes the door seal")
 	var d204 := _find_interactable("door_motel_204_amber") as LockedDoor
-	_check(not d204.seal_visual.visible and d204.enabled and d204.is_open, "melt completes before the 204 hinge is reusable")
+	_check(not d204.seal_visual.visible and d204.enabled and d204.latch_released and not d204.is_open and is_equal_approx(d204.door_body.rotation.y, d204.closed_rot_y), "melt clears seal while 204 door stays closed and ready for transit")
+	await _use("door_motel_204_amber", Vector3(12.51, 3.85, 6.5))
+	_check(g.player.global_position.x > 14.5, "interacting with unsealed 204 door transitions player into Room 204")
 	_anomalies(0)
 	await _use("pickup_oath_tape", Vector3(18.73, 3.85, 6.73))
 	_check(inv.display_name("oath_tape") == "发沉的卡式磁带", "oath_tape shows sensory appearance name before examination")
@@ -312,7 +317,7 @@ func start(game, verify_dir: String, frames_dir: String) -> void:
 	_check(g.state.inventory.is_used("room_101_key") and bool(g.state.inventory.examined.get("festival_photo", false)), "resume restores used-key & examined flags")
 	_check(g.state.is_door_unlocked("door_motel_204_amber") and g.state.is_door_unlocked("door_motel_oil_pit"), "resume restores both backtracking unlocks")
 	var resumed := _find_interactable("door_motel_204_amber") as LockedDoor
-	_check(not resumed.seal_visual.visible and resumed.is_open and resumed.enabled, "204 resumes in its final pose")
+	_check(not resumed.seal_visual.visible and resumed.latch_released and not resumed.is_open and resumed.enabled and is_equal_approx(resumed.door_body.rotation.y, resumed.closed_rot_y), "204 resumes unlocked with closed solid leaf")
 
 	_pressure(true)
 	_anomalies(0)
@@ -457,24 +462,21 @@ func _test_hand() -> void:
 	inv.hotbar.assign(saved)
 	Engine.time_scale = 1.0
 
-func _test_hinge() -> void:
+func _test_door_transit() -> void:
 	var d := _find_interactable("door_motel_101") as LockedDoor
-	await _aim(d, Vector3(-10.28, 0.05, -2.45))
-	g.use_focused()
-	_check(d.is_open and d.enabled, "no closing into player in swept area")
-	await _aim(d, Vector3(-8.43, 0.05, -2.45))
-	g.use_focused()
-	await _frames(4)
-	_check(not d.enabled and not d.is_open, "door moving closed")
-	d.interact(g)
-	_check(not d.is_open, "interrupted hinge ignores rapid second use")
+	_check(d.transit_door and d.latch_released and not d.is_open and d.door_body.collision_layer == 1 and is_equal_approx(d.door_body.rotation.y, d.closed_rot_y), "unlocked 101 door leaf stays closed and solid")
+	_check(g.player.global_position.x < -10.2, "unlocking 101 transitions player into Room 101")
+	# Exit Room 101 back to Gallery through the closed door
+	await _use("door_motel_101", Vector3(-10.85, 0.05, -2.45))
+	_check(g.player.global_position.x > -9.2 and not d.is_open and is_equal_approx(d.door_body.rotation.y, d.closed_rot_y), "exiting Room 101 returns to Gallery while door stays closed")
+	# Save -> Reload keeps door unlocked & closed, and allows re-entry without reusing key
 	g.leave_to_title()
 	g.resume_game()
 	await _frames(5)
 	d = _find_interactable("door_motel_101") as LockedDoor
-	_check(d.enabled and not d.is_open and d.latch_released and is_equal_approx(d.door_body.rotation.y, d.closed_rot_y), "mid-swing reload restores shut but unlocked leaf")
-	await _use("door_motel_101", Vector3(-8.43, 0.05, -2.45))
-	_check(d.is_open and d.enabled, "reopen without reusing key")
+	_check(d.enabled and not d.is_open and d.latch_released and is_equal_approx(d.door_body.rotation.y, d.closed_rot_y), "reload restores unlocked closed door leaf")
+	await _use("door_motel_101", Vector3(-8.65, 0.05, -2.45))
+	_check(g.player.global_position.x < -10.2 and not d.is_open, "re-entering 101 transitions cleanly without reusing key")
 
 func _anomalies(expected: int) -> void:
 	g.open_tram_menu()
@@ -507,22 +509,38 @@ func _legacy() -> void:
 	old.apply_save_dict({"version": 3, "level_id": "01_motel", "inventory": {"items": ["room_101_key"]}})
 	_check(old.get_flag("motel_rack") and not old.get_flag("highway_power"), "old v3 preserves partial progress")
 
-# Drive the actual CharacterBody through doorways, stair heads and landings.
-# Each route has a single setup position. There are no teleports between waypoints.
+# Drive the actual CharacterBody across open corridors, arches, stairs, landings and yards,
+# and verify bidirectional closed-door radial-blackout transit across all 17 motel room doors.
 func _walk_links() -> void:
 	Engine.time_scale = 3.0
-	await _route("west gallery", [Vector3(-8, 0, 5.8), Vector3(-8, 0, -2.45), Vector3(-11, 0, -2.45), Vector3(-8, 0, -2.45), Vector3(-8, 0, -8.1), Vector3(-11.6, 0, -8.1), Vector3(-8, 0, -8.1), Vector3(-8, 0, -13.5), Vector3(-11.68, 0, -13.5)])
-	await _route("office to cleaning shortcut", [Vector3(-7.9, 0, 4.85), Vector3(0.45, 0, 4.85), Vector3(0.45, 0, -0.55), Vector3(3.75, 0, -0.55), Vector3(-8, 0, -0.55)])
-	await _route("decontamination to yard", [Vector3(-8, 0, -4.8), Vector3(5.1, 0, -4.8)])
-	await _route("laundry boiler cold store", [Vector3(-4.5, 0, -4.8), Vector3(-4.5, 0, -12.43), Vector3(-4.5, -1.7, -18.5), Vector3(4.7, 0, -18.5), Vector3(4.7, 0, -13.9), Vector3(4.7, 0, -18.5), Vector3(-4.5, -1.7, -18.5), Vector3(-4.5, 0, -10.7)])
-	await _route("north stairs and skylight", [Vector3(4.7, 0, -13.8), Vector3(4.7, 0, -10), Vector3(12.83, 3.8, -10), Vector3(12.83, 3.8, -8.5), Vector3(17.44, 3.8, -8.5)])
-	await _route("attic both ways", [Vector3(12.78, 3.8, -8.5), Vector3(12.78, 3.8, -3.5), Vector3(15.03, 3.8, -3.5), Vector3(15.03, 3.8, -4.88), Vector3(20, 6.35, -4.88), Vector3(20, 6.35, -2.86), Vector3(16.71, 6.35, -2.86), Vector3(20, 6.35, -2.86), Vector3(20, 6.35, -4.88), Vector3(15.03, 3.8, -4.88)])
-	await _route("surveillance and 204", [Vector3(12.76, 3.8, -3.5), Vector3(12.76, 3.8, 1.5), Vector3(18.9, 3.8, 1.5), Vector3(12.76, 3.8, 1.5), Vector3(12.76, 3.8, 6.5), Vector3(18.82, 3.8, 6.5)])
+	await _route("west gallery", [Vector3(-8, 0, 5.8), Vector3(-8, 0, -2.45), Vector3(-8, 0, -8.1), Vector3(-8, 0, -13.5)])
+	await _route("gallery to wash hall and laundromat arches", [Vector3(-8, 0, -4.8), Vector3(-4.4, 0, -4.8), Vector3(-4.4, 0, -10.4)])
+	await _route("boiler stairs both ways", [Vector3(-4.5, 0, -12.6), Vector3(-4.5, -1.7, -18.5), Vector3(1.15, 0, -18.5), Vector3(-4.5, -1.7, -18.5), Vector3(-4.5, 0, -12.6)])
+	await _route("north stairs and veranda", [Vector3(4.7, 0, -13.8), Vector3(4.7, 0, -10), Vector3(12.83, 3.8, -10), Vector3(12.83, 3.8, -8.5), Vector3(12.83, 3.8, 6.5)])
+	await _route("attic both ways", [Vector3(15.03, 3.8, -3.5), Vector3(15.03, 3.8, -4.88), Vector3(20, 6.35, -4.88), Vector3(20, 6.35, -2.86), Vector3(16.71, 6.35, -2.86), Vector3(20, 6.35, -2.86), Vector3(20, 6.35, -4.88), Vector3(15.03, 3.8, -4.88)])
 	await _route("south stairs to tram", [Vector3(12.76, 3.8, 6.5), Vector3(12.76, 3.8, 8), Vector3(4.66, 0, 8), Vector3(4.66, 0, 10.08), Vector3(6.9, 0, 10.08)])
-	await _route("pump canopy store and booth", [Vector3(6.1, 0, -0.12), Vector3(11.97, 0, -0.12), Vector3(11.97, 0, -3.87), Vector3(17.3, 0, -3.87), Vector3(17.3, 0, -8.49), Vector3(18.64, 0, -9.36)])
+	await _route("courtyard and pump canopy", [Vector3(6.1, 0, -0.12), Vector3(12.4, 0, -0.12), Vector3(12.4, 0, -3.87)])
 	await _route("repair trench and reservoir", [Vector3(8.1, 0, 5.4), Vector3(15.45, 0, 5.4), Vector3(19.4, -1.45, 5.4), Vector3(23.68, -1.45, 5.4), Vector3(15.1, 0, 5.4)])
 	await _route("yard to checkpoint", [Vector3(4.35, 0, -4.8), Vector3(4.35, 0, -13.77), Vector3(9.75, 0, -13.77)])
+	for uid: String in ["door_motel_101", "door_motel_102", "door_motel_103", "office", "door_cleaning", "service_office", "shortcut_cleaning", "door_motel_courtyard_exit", "door_boiler", "cold_store", "shortcut_cold", "door_motel_201", "door_motel_202", "door_motel_203", "door_motel_204_amber", "store", "booth"]:
+		await _check_door_both_ways(uid)
 	Engine.time_scale = 1.0
+
+func _check_door_both_ways(uid: String) -> void:
+	var d := _find_interactable(uid) as LockedDoor
+	_check(d != null and d.transit_door and not d.is_open and is_equal_approx(d.door_body.rotation.y, d.closed_rot_y), "closed transit door " + uid)
+	if d == null:
+		return
+	var base := d.doorway_floor_pos
+	var n := d.door_normal.normalized()
+	var side_a := Vector3(base.x, base.y + 0.05, base.z) + n * 1.02
+	var side_b := Vector3(base.x, base.y + 0.05, base.z) - n * 1.02
+	await _use(uid, side_a)
+	var p1: Vector3 = g.player.global_position
+	_check(p1.distance_to(side_b) < 0.45 and g.player.is_on_floor() and not d.is_open, uid + " side A -> B transit lands grounded with closed door")
+	await _use(uid, side_b)
+	var p2: Vector3 = g.player.global_position
+	_check(p2.distance_to(side_a) < 0.45 and g.player.is_on_floor() and not d.is_open, uid + " side B -> A transit lands grounded with closed door")
 
 func _route(label: String, points: Array) -> void:
 	g.player.place(points[0]+Vector3.UP*0.04)
@@ -627,6 +645,11 @@ func _capture_frames(dir: String) -> void:
 
 	# 11. Courtyard wide shot looking across batched motel & service buildings
 	await _scene(dir, "courtyard_wide_batched", Vector3(5.8, 0.04, 5.2), Vector3(12.2, 2.3, -8.5))
+
+	# 12. Radial edge-blackout door transition mid-fade in front of closed Room 101 door
+	g.hud.set_door_iris(0.56)
+	await _scene(dir, "door_iris_transition", Vector3(-8.1, 0.04, -2.45), Vector3(-9.8, 1.35, -2.45))
+	g.hud.set_door_iris(0.0)
 
 	g.quit_game(0 if failures == 0 else 2)
 

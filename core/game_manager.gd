@@ -224,6 +224,42 @@ func travel_to_level(level_id: String, spawn_id := "default", toast_msg := "", d
 	if toast_msg != "":
 		hud.toast(toast_msg, 3.6)
 
+## Classic survival-horror closed-door room transit: rapid radial edge blackout -> cross doorway -> reveal room.
+func transit_through_door(dest_pos: Vector3, dest_yaw: float, toast_msg := "", pre_delay := 0.0) -> void:
+	if mode == "travel":
+		return
+	set_mode("travel")
+	if pre_delay > 0.0:
+		var wait := InteractionMotion.motion(self)
+		wait.tween_interval(pre_delay)
+		await wait.finished
+		if closing:
+			return
+	audio.sound("switch", -15.0, 0.86)
+	audio.sound("impact", -15.0, 0.82)
+	await hud.door_fade_in(0.21, 0.08)
+	if closing:
+		return
+	player.place(dest_pos, dest_yaw, 0.0)
+	if levels.current_level != null:
+		var eye: Vector3 = player.camera.global_position
+		if levels.current_level.has_method("update_atmosphere"):
+			levels.current_level.update_atmosphere(eye, 2.0)
+		if levels.current_level.has_method("update_active_lights"):
+			levels.current_level.update_active_lights(eye, 0.0, true)
+		if levels.current_level.has_method("zone_at"):
+			audio.zone = levels.current_level.zone_at(player.global_position)
+		if levels.current_level.has_method("get_outdoor_mix"):
+			audio.street_mix = levels.current_level.get_outdoor_mix()
+	audio.sound("impact", -17.0, 0.68)
+	await hud.door_fade_out(0.21)
+	if closing:
+		return
+	set_mode("play")
+	if toast_msg != "":
+		hud.toast(toast_msg, 2.8)
+	persist()
+
 func open_document(doc_id: String, sheet_only := false) -> void:
 	active_doc_id = doc_id
 	doc_sheet_only = sheet_only
